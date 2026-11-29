@@ -60,8 +60,8 @@
 ---
 
 ## 6. Checklist de Progresso do Projeto
-- [ ] **Passo 1:** Banco PostgreSQL + PostGIS, tabelas, RLS e RPCs (`supabase/migrations/0001_init.sql`). — Script pronto e testado localmente; marcar após rodar no Supabase real e passar o teste da Parte 10.
-- [ ] **Passo 2:** Projeto Expo em `/mobile` (TypeScript + `expo-router`), libs nativas instaladas (`@maplibre/maplibre-react-native`, `expo-location`, `expo-audio`), `eas.json`, cliente Supabase, login anônimo automático, serviços tipados das 3 RPCs e botão de DEBUG testando `create_report` e `RATE_LIMIT_AREA`. — Código pronto na branch `passo-2` (`tsc` sem erros); marcar após o teste no Android com o development build do EAS.
+- [x] **Passo 1:** Banco PostgreSQL + PostGIS, tabelas, RLS e RPCs (`supabase/migrations/0001_init.sql`). — Rodado no Supabase real e validado.
+- [x] **Passo 2:** Projeto Expo em `/mobile` (TypeScript + `expo-router`), libs nativas instaladas (`@maplibre/maplibre-react-native`, `expo-location`, `expo-audio`), `eas.json`, cliente Supabase, login anônimo automático, serviços tipados das 3 RPCs e botão de DEBUG testando `create_report` e `RATE_LIMIT_AREA`. — Validado no Android com o development build do EAS (sessão anônima criada, `create_report` gravou e o 2º toque retornou `RATE_LIMIT_AREA`).
 - [ ] **Passo 3:** Tela 1 — Mapa Dark Mode com MapLibre, camada Heatmap via polling de 45 s e card "X vizinhos reportando nesta região agora" (raio de 150 m; contagem por bairro só quando a tabela `neighborhoods` for carregada via migração nova).
 - [ ] **Passo 4:** Tela 2 — Bottom Sheet de registro em 2 toques (categoria, termômetro de incômodo, medição qualitativa opcional via `expo-audio`).
 - [ ] **Passo 5:** Tela 3 — Dossiê no app (script para ligar 153/190 + compartilhamento), migração de Broadcast do dossiê, página pública Next.js (`/web/app/alerta/[id]`) e ativação do Turnstile.
