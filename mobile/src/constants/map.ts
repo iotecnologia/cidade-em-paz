@@ -20,6 +20,15 @@ export const FALLBACK_CENTER = { lat: -22.9056, lng: -47.0608 } as const;
 /** Zoom do centro de reserva: mostra a cidade inteira cabendo no limite de 0,5°. */
 export const FALLBACK_ZOOM = 12;
 
+/** Raio do toque numa região crítica para abrir o Dossiê: o mesmo ~150 m da mancha desenhada. */
+export const CRITICAL_TAP_RADIUS_M = 150;
+
+/**
+ * Distância máxima entre o GPS atual e o centro da célula do último relato para
+ * mostrar "O barulho continua". Espelha os 200 m da renovação no create_report (0005).
+ */
+export const RENEWAL_MAX_DISTANCE_M = 200;
+
 /**
  * k-anonimato (regra 13): mínimo de moradores distintos para uma região aparecer a
  * terceiros. ESPELHA public.k_anonymity_min() (supabase/migrations/0003_k_anonymity.sql)

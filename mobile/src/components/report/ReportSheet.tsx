@@ -20,13 +20,16 @@ import {
   NOISE_LEVELS,
   REPORT_CATEGORIES,
 } from '@/constants/categories';
+import { CallPoliceSection } from '@/components/emergency/CallPoliceSection';
 import { type AppError, appError } from '@/constants/errors';
-import { K_ANONYMITY_MIN } from '@/constants/map';
+import { buildCallScript } from '@/constants/legal';
+import { RENEWAL_MAX_DISTANCE_M } from '@/constants/map';
 import { NOISE_MEASURE_DURATION_MS } from '@/constants/noise';
 import { colors } from '@/constants/theme';
 import { type Coordinate, getCurrentCoordinate } from '@/hooks/useForegroundLocation';
 import { type NoiseMeterState, useNoiseMeter } from '@/hooks/useNoiseMeter';
-import { createReport, type CreateReportResult } from '@/services/reports';
+import { distanceMeters } from '@/lib/geo';
+import { createReport, type CreateReportResult, type RenewalCandidate } from '@/services/reports';
 import type { AnnoyanceLevel, NoiseLevel, ReportCategory } from '@/types/database';
 
 type Props = {
@@ -36,6 +39,11 @@ type Props = {
   onReported: (result: CreateReportResult) => void;
   /** Chamado ao tocar em "Ver Dossiê" quando o relato entrou num alerta. */
   onOpenDossier: (alertId: string) => void;
+  /**
+   * "O barulho continua": abre já enviando, com a categoria e o nível do último relato
+   * (sem medição — ela é do momento). null/ausente = fluxo normal de 2 toques.
+   */
+  autoSend?: RenewalCandidate | null;
 };
 
 type Choice = { category: ReportCategory; annoyance: AnnoyanceLevel; noiseLevel?: NoiseLevel };
@@ -44,7 +52,7 @@ type Step =
   | { name: 'category' }
   | { name: 'annoyance'; category: ReportCategory }
   | { name: 'sending' }
-  | { name: 'success'; result: CreateReportResult }
+  | { name: 'success'; result: CreateReportResult; choice: Choice }
   | { name: 'error'; error: AppError; choice: Choice };
 
 /** Distância (px) de onde a folha sobe ao abrir. */
@@ -56,7 +64,7 @@ const SLIDE_FROM = 480;
  * Medição do microfone opcional antes do toque 2. Sem TextInput (regra 7).
  * Feito com o Modal do React Native: nenhuma dependência nativa nova.
  */
-export function ReportSheet({ visible, onClose, onReported, onOpenDossier }: Props) {
+export function ReportSheet({ visible, onClose, onReported, onOpenDossier, autoSend }: Props) {
   // Enquanto envia, não deixa fechar (fundo, "voltar" do Android): a resposta precisa chegar.
   const [busy, setBusy] = useState(false);
   const requestClose = () => {
@@ -85,6 +93,7 @@ export function ReportSheet({ visible, onClose, onReported, onOpenDossier }: Pro
           onClose={requestClose}
           onReported={onReported}
           onOpenDossier={onOpenDossier}
+          autoSend={autoSend ?? null}
         />
       </View>
     </Modal>
@@ -96,11 +105,15 @@ function SheetBody(props: {
   onClose: () => void;
   onReported: (result: CreateReportResult) => void;
   onOpenDossier: (alertId: string) => void;
+  autoSend: RenewalCandidate | null;
 }) {
   const insets = useSafeAreaInsets();
   const meter = useNoiseMeter();
-  const [step, setStep] = useState<Step>({ name: 'category' });
+  // Renovação abre direto em "Enviando…", sem piscar a tela de categorias.
+  const [step, setStep] = useState<Step>(props.autoSend ? { name: 'sending' } : { name: 'category' });
   const translateY = useRef(new Animated.Value(SLIDE_FROM)).current;
+  // Lido uma vez ao montar: cada abertura do sheet é uma sessão nova.
+  const autoSendRef = useRef(props.autoSend);
 
   // GPS (regra 6): a leitura começa ao abrir, para o envio não esperar. Vive só nesta
   // referência em memória, é usada uma vez pela RPC e descartada.
@@ -114,18 +127,37 @@ function SheetBody(props: {
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
+
+    const renewal = autoSendRef.current;
+    if (renewal) {
+      void send(
+        { category: renewal.category, annoyance: renewal.annoyance },
+        renewal.center,
+      );
+    }
     return () => {
       coordsRef.current = null;
     };
+    // `send` usa só refs e setters estáveis; roda uma vez por abertura.
   }, [translateY]);
 
-  async function send(choice: Choice) {
+  /**
+   * Envia o relato. `renewalCenter` (só na renovação): se o GPS lido agora estiver a mais
+   * de 200 m do último relato, não envia e volta ao fluxo normal de 2 toques.
+   */
+  async function send(choice: Choice, renewalCenter?: Coordinate) {
     meter.cancel();
     setStep({ name: 'sending' });
     props.onBusyChange(true);
 
     const coords = await (coordsRef.current ?? getCurrentCoordinate());
     coordsRef.current = null; // nova tentativa = nova leitura do GPS
+
+    if (renewalCenter && (!coords || distanceMeters(coords, renewalCenter) > RENEWAL_MAX_DISTANCE_M)) {
+      props.onBusyChange(false);
+      setStep({ name: 'category' });
+      return;
+    }
 
     const response = coords
       ? await createReport({ ...coords, ...choice })
@@ -136,7 +168,7 @@ function SheetBody(props: {
       setStep({ name: 'error', error: response.error, choice });
       return;
     }
-    setStep({ name: 'success', result: response.data });
+    setStep({ name: 'success', result: response.data, choice });
     props.onReported(response.data);
   }
 
@@ -212,7 +244,10 @@ function SheetBody(props: {
 
         {step.name === 'success' ? (
           <>
-            <Header title="✓ Relato registrado" subtitle={successText(step.result.users_nearby)} />
+            <Header
+              title="✓ Relato registrado com sucesso"
+              subtitle={successText(step.result.users_nearby)}
+            />
             {step.result.alert_id ? (
               <>
                 <Text style={styles.text}>
@@ -224,6 +259,8 @@ function SheetBody(props: {
                 />
               </>
             ) : null}
+            {/* Regra 14: ligação disponível desde o primeiro relato, mesmo sozinho. */}
+            <CallPoliceSection script={successScript(step.result, step.choice)} />
             <SecondaryButton label="Fechar" onPress={props.onClose} />
           </>
         ) : null}
@@ -240,13 +277,30 @@ function SheetBody(props: {
   );
 }
 
-/** Texto de sucesso a partir do users_nearby (já mascarado pelo backend abaixo de K). */
+/**
+ * Texto de sucesso a partir do users_nearby (já mascarado pelo backend abaixo de K).
+ * Linguagem de acolhimento (regra 15): deu certo, está protegido, não está sozinho.
+ */
 function successText(usersNearby: number): string {
   const others = usersNearby - 1;
   if (others <= 0) {
-    return `Por enquanto só você está reportando nesta região. Sua mancha fica visível para outros moradores a partir de ${K_ANONYMITY_MIN} vizinhos.`;
+    return 'Seu relato é sigiloso: ele não pede seu nome e nunca é mostrado aos seus vizinhos. Ele já está valendo e se soma aos relatos de outros moradores da região.';
   }
-  return `Você e mais ${others} ${others === 1 ? 'vizinho' : 'vizinhos'} reportando nesta região agora.`;
+  return others === 1
+    ? 'Você não está sozinho: mais 1 vizinho também relatou nesta região.'
+    : `Você não está sozinho: mais ${others} vizinhos também relataram nesta região.`;
+}
+
+/**
+ * Script da ligação após o relato. Com alert_id, versão com quórum: users_nearby conta
+ * moradores distintos das últimas 3 h, então a frase cita "nas últimas horas" (regra 15).
+ * Sem alerta, versão "sozinho", já com a fonte escolhida.
+ */
+function successScript(result: CreateReportResult, choice: Choice): string {
+  return buildCallScript({
+    category: choice.category,
+    confirmation: result.alert_id ? { kind: 'hours', users: result.users_nearby } : null,
+  });
 }
 
 function ErrorContent({
@@ -263,9 +317,11 @@ function ErrorContent({
     return (
       <>
         <Header
-          title={error.code === 'RATE_LIMIT_AREA' ? 'Seu relato já está contando' : 'Limite de relatos atingido'}
+          title={error.code === 'RATE_LIMIT_AREA' ? 'Seu relato já está contando' : 'Seus relatos já estão valendo'}
           subtitle={error.message}
         />
+        {/* Quem caiu no limite já tem relato ativo: a ligação continua disponível (regra 14). */}
+        <CallPoliceSection script={buildCallScript({})} />
         <PrimaryButton label="Entendi" onPress={onClose} />
       </>
     );
