@@ -1,11 +1,12 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Palette } from '@/constants/theme';
 import { ensureAnonymousSession, getCaptchaToken } from '@/lib/auth';
-import { ThemeProvider, useColors, useThemedStyles } from '@/theme/ThemeProvider';
+import { ThemeProvider, useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
 type AuthState = 'loading' | 'ready' | 'error';
 
@@ -20,7 +21,7 @@ export default function RootLayout() {
 
 // Antes de mostrar qualquer tela, garante a sessão anônima do Supabase.
 function AppRoot() {
-  const colors = useColors();
+  const { colors, scheme } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const [authState, setAuthState] = useState<AuthState>('loading');
 
@@ -40,9 +41,15 @@ function AppRoot() {
     void startSession();
   }, [startSession]);
 
+  // Fundo da janela nativa acompanha o tema (evita flash da cor antiga nas transições).
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(colors.background).catch(() => undefined);
+  }, [colors.background]);
+
   return (
     <>
-      <StatusBar style="light" />
+      {/* Ícones da barra de status: claros no tema escuro, escuros no claro. */}
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {authState === 'ready' ? (
         <Stack
           screenOptions={{

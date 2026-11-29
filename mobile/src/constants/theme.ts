@@ -22,3 +22,18 @@ export const darkColors: Palette = {
   accent: '#F5A524',
   danger: '#F26B6B',
 };
+
+/**
+ * Tema claro. `accent` e `danger` mais escuros que no escuro: o amarelo original
+ * sobre branco teria contraste ~1,9:1 (ilegível); #A35F00 dá ~4,9:1.
+ * Ponto de partida — ajustar vendo no celular.
+ */
+export const lightColors: Palette = {
+  background: '#F4F6F8',
+  surface: '#FFFFFF',
+  border: '#D5DCE4',
+  text: '#111820',
+  textMuted: '#5A6675',
+  accent: '#A35F00',
+  danger: '#C93535',
+};

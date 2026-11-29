@@ -34,10 +34,10 @@ import {
   FALLBACK_CENTER,
   FALLBACK_ZOOM,
   INITIAL_ZOOM,
-  MAP_STYLE_URL,
+  MAP_STYLES,
 } from '@/constants/map';
 import type { Palette } from '@/constants/theme';
-import { useColors, useThemedStyles } from '@/theme/ThemeProvider';
+import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { useForegroundLocation } from '@/hooks/useForegroundLocation';
 import { useHeatmapPolling, type Viewport } from '@/hooks/useHeatmapPolling';
 import { useRenewal } from '@/hooks/useRenewal';
@@ -53,9 +53,9 @@ function toViewport(bounds: LngLatBounds, center: LngLat): Viewport {
   };
 }
 
-// Tela 1 (rota "/"): mapa escuro com a mancha de calor e o card de vizinhos.
+// Tela 1 (rota "/"): mapa (claro ou escuro, conforme o tema) com a mancha de calor e o card de vizinhos.
 export default function MapScreen() {
-  const colors = useColors();
+  const { colors, scheme } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const { state: location, refresh: refreshLocation } = useForegroundLocation();
@@ -211,7 +211,7 @@ export default function MapScreen() {
       <MapLibreMap
         ref={mapRef}
         style={styles.map}
-        mapStyle={MAP_STYLE_URL}
+        mapStyle={MAP_STYLES[scheme]}
         logo={false}
         compass={false}
         // Atribuição ao OpenStreetMap/OpenFreeMap é obrigatória pela licença.

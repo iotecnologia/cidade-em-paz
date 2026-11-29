@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useContext, useMemo, useState } from 'react';
+import { useColorScheme } from 'react-native';
 
-import { darkColors, type Palette } from '@/constants/theme';
+import { darkColors, lightColors, type Palette } from '@/constants/theme';
 
 /** Escolha da pessoa: seguir o celular ("system") ou forçar um tema. */
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -17,15 +18,26 @@ type ThemeContextValue = {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 /**
- * Tema do app. Por enquanto resolve sempre para o escuro (paleta única); o tema
- * claro e a escolha Sistema/Claro/Escuro entram nos próximos commits.
+ * Tema do app: "system" segue o celular (useColorScheme); "light"/"dark" forçam.
+ * Por enquanto a escolha só vive em memória (seletor do DEBUG). A escolha em
+ * produção, salva no aparelho, entra depois.
+ *
+ * Atenção: enquanto o app.json tiver userInterfaceStyle "dark", o Android informa
+ * sempre "dark" ao app — "system" só segue o celular depois do build novo.
  */
 export function ThemeProvider({ children }: { children: ReactNode }) {
+  const systemScheme = useColorScheme();
   const [preference, setPreference] = useState<ThemePreference>('system');
-  const scheme: ColorScheme = 'dark';
+  const scheme: ColorScheme =
+    preference === 'system' ? (systemScheme === 'light' ? 'light' : 'dark') : preference;
 
   const value = useMemo<ThemeContextValue>(
-    () => ({ scheme, colors: darkColors, preference, setPreference }),
+    () => ({
+      scheme,
+      colors: scheme === 'light' ? lightColors : darkColors,
+      preference,
+      setPreference,
+    }),
     [scheme, preference],
   );
 

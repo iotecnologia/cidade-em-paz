@@ -6,7 +6,12 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { appError } from '@/constants/errors';
 import { FALLBACK_CENTER } from '@/constants/map';
 import type { Palette } from '@/constants/theme';
-import { useColors, useThemedStyles } from '@/theme/ThemeProvider';
+import {
+  type ThemePreference,
+  useColors,
+  useTheme,
+  useThemedStyles,
+} from '@/theme/ThemeProvider';
 import { type Coordinate, getCurrentCoordinate } from '@/hooks/useForegroundLocation';
 import { createReport, type CreateReportResult } from '@/services/reports';
 
@@ -82,6 +87,7 @@ export function DebugPanel({ onReported }: Props) {
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
+        <ThemeSwitch />
         <DebugButton
           label="Relato em Campinas (coordenada fixa)"
           loading={loading === 'fixed'}
@@ -120,6 +126,38 @@ export function DebugPanel({ onReported }: Props) {
           Abrir Dossiê de exemplo
         </Link>
       </ScrollView>
+    </View>
+  );
+}
+
+const THEME_OPTIONS: readonly { value: ThemePreference; label: string }[] = [
+  { value: 'system', label: 'Sistema' },
+  { value: 'light', label: 'Claro' },
+  { value: 'dark', label: 'Escuro' },
+];
+
+/** Força o tema só em memória, para testar o tema claro antes do build novo. */
+function ThemeSwitch() {
+  const styles = useThemedStyles(makeStyles);
+  const { preference, setPreference, scheme } = useTheme();
+  return (
+    <View style={styles.themeBox}>
+      <Text style={styles.themeLabel}>Tema (agora: {scheme === 'dark' ? 'escuro' : 'claro'})</Text>
+      <View style={styles.themeRow}>
+        {THEME_OPTIONS.map((option) => (
+          <Pressable
+            key={option.value}
+            style={[styles.themeChip, preference === option.value && styles.themeChipOn]}
+            onPress={() => setPreference(option.value)}
+          >
+            <Text
+              style={[styles.themeChipText, preference === option.value && styles.themeChipTextOn]}
+            >
+              {option.label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }
@@ -185,4 +223,18 @@ const makeStyles = (colors: Palette) =>
     mono: { color: colors.text, fontFamily: 'monospace', fontSize: 13 },
     errorText: { color: colors.danger, fontSize: 15 },
     link: { color: colors.accent, fontSize: 15, textDecorationLine: 'underline' },
+    themeBox: { gap: 6 },
+    themeLabel: { color: colors.textMuted, fontSize: 13 },
+    themeRow: { flexDirection: 'row', gap: 8 },
+    themeChip: {
+      flex: 1,
+      alignItems: 'center',
+      paddingVertical: 8,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    themeChipOn: { borderColor: colors.accent, backgroundColor: colors.accent },
+    themeChipText: { color: colors.text, fontSize: 14, fontWeight: '600' },
+    themeChipTextOn: { color: colors.background },
   });
