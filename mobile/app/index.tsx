@@ -36,7 +36,8 @@ import {
   INITIAL_ZOOM,
   MAP_STYLE_URL,
 } from '@/constants/map';
-import { colors } from '@/constants/theme';
+import type { Palette } from '@/constants/theme';
+import { useColors, useThemedStyles } from '@/theme/ThemeProvider';
 import { useForegroundLocation } from '@/hooks/useForegroundLocation';
 import { useHeatmapPolling, type Viewport } from '@/hooks/useHeatmapPolling';
 import { useRenewal } from '@/hooks/useRenewal';
@@ -54,6 +55,8 @@ function toViewport(bounds: LngLatBounds, center: LngLat): Viewport {
 
 // Tela 1 (rota "/"): mapa escuro com a mancha de calor e o card de vizinhos.
 export default function MapScreen() {
+  const colors = useColors();
+  const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const { state: location, refresh: refreshLocation } = useForegroundLocation();
   const mapRef = useRef<MapRef>(null);
@@ -275,39 +278,40 @@ export default function MapScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  map: { flex: 1 },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    backgroundColor: colors.background,
-  },
-  muted: { color: colors.textMuted, fontSize: 15 },
-  top: { position: 'absolute', left: 16, right: 16, gap: 8 },
-  banner: {
-    padding: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  bannerText: { color: colors.text, fontSize: 14 },
-  bottom: { position: 'absolute', left: 16, right: 16, gap: 12 },
-  recenter: {
-    alignSelf: 'flex-end',
-    minWidth: 48,
-    height: 48,
-    paddingHorizontal: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  recenterIcon: { color: colors.text, fontSize: 20 },
-  recenterLabel: { color: colors.text, fontSize: 14, fontWeight: '600' },
-});
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background },
+    map: { flex: 1 },
+    center: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 12,
+      backgroundColor: colors.background,
+    },
+    muted: { color: colors.textMuted, fontSize: 15 },
+    top: { position: 'absolute', left: 16, right: 16, gap: 8 },
+    banner: {
+      padding: 12,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    bannerText: { color: colors.text, fontSize: 14 },
+    bottom: { position: 'absolute', left: 16, right: 16, gap: 12 },
+    recenter: {
+      alignSelf: 'flex-end',
+      minWidth: 48,
+      height: 48,
+      paddingHorizontal: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    recenterIcon: { color: colors.text, fontSize: 20 },
+    recenterLabel: { color: colors.text, fontSize: 14, fontWeight: '600' },
+  });

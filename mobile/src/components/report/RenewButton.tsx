@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { colors } from '@/constants/theme';
+import type { Palette } from '@/constants/theme';
+import { useThemedStyles } from '@/theme/ThemeProvider';
 
 type Props = { onPress: () => void };
 
@@ -10,6 +11,7 @@ type Props = { onPress: () => void };
  * sugerir uma regra de tempo (regra 15).
  */
 export function RenewButton({ onPress }: Props) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
@@ -22,17 +24,18 @@ export function RenewButton({ onPress }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  button: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 52,
-    paddingHorizontal: 16,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: colors.accent,
-    backgroundColor: colors.surface,
-  },
-  label: { color: colors.accent, fontSize: 16, fontWeight: '700' },
-  pressed: { opacity: 0.8 },
-});
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
+    button: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 52,
+      paddingHorizontal: 16,
+      borderRadius: 14,
+      borderWidth: 2,
+      borderColor: colors.accent,
+      backgroundColor: colors.surface,
+    },
+    label: { color: colors.accent, fontSize: 16, fontWeight: '700' },
+    pressed: { opacity: 0.8 },
+  });

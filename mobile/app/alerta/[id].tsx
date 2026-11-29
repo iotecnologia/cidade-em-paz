@@ -19,7 +19,8 @@ import { buildCallScript, type Confirmation, confirmationPhrase } from '@/consta
 import { K_ANONYMITY_MIN } from '@/constants/map';
 import { alertPublicUrl } from '@/constants/site';
 import { useAlertBroadcast } from '@/hooks/useAlertBroadcast';
-import { colors } from '@/constants/theme';
+import type { Palette } from '@/constants/theme';
+import { useColors, useThemedStyles } from '@/theme/ThemeProvider';
 import { type AlertDetails, getAlert } from '@/services/reports';
 import type { ReportCategory } from '@/types/database';
 
@@ -68,6 +69,8 @@ function sortedCategories(alert: AlertDetails): { category: ReportCategory; tota
 // Rota "/alerta/<id>": Dossiê da região afetada. Carrega ao abrir, quando a pessoa
 // pede (botão ou puxar para baixo) e ao vivo via Broadcast enquanto o alerta está ativo.
 export default function AlertScreen() {
+  const colors = useColors();
+  const styles = useThemedStyles(makeStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const [alert, setAlert] = useState<AlertDetails | null>(null);
@@ -259,6 +262,7 @@ export default function AlertScreen() {
 }
 
 function Stat({ value, label }: { value: string; label: string }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.stat}>
       <Text style={styles.statValue}>{value}</Text>
@@ -268,6 +272,7 @@ function Stat({ value, label }: { value: string; label: string }) {
 }
 
 function PrimaryButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
       style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
@@ -279,69 +284,70 @@ function PrimaryButton({ label, onPress }: { label: string; onPress: () => void 
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { gap: 12, padding: 16 },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    padding: 24,
-    backgroundColor: colors.background,
-  },
-  card: {
-    gap: 8,
-    padding: 16,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  badge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  badgeLive: { borderWidth: 1, borderColor: colors.accent },
-  badgeLiveText: { color: colors.accent, fontSize: 12, fontWeight: '700' },
-  badgeActive: { backgroundColor: colors.danger },
-  badgeEnded: { backgroundColor: colors.border },
-  badgeText: { color: colors.text, fontSize: 12, fontWeight: '700' },
-  title: { color: colors.text, fontSize: 22, fontWeight: '700', textAlign: 'left' },
-  sectionTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
-  text: { color: colors.text, fontSize: 15 },
-  strong: { color: colors.text, fontSize: 15, fontWeight: '700' },
-  muted: { color: colors.textMuted, fontSize: 14 },
-  caption: { color: colors.textMuted, fontSize: 12 },
-  error: { color: colors.danger, fontSize: 13 },
-  link: { color: colors.accent, fontSize: 15, textDecorationLine: 'underline', marginTop: 8 },
-  stats: { flexDirection: 'row', gap: 12 },
-  stat: {
-    flex: 1,
-    gap: 4,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  statValue: { color: colors.text, fontSize: 24, fontWeight: '800' },
-  categoryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  primary: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 52,
-    paddingHorizontal: 20,
-    borderRadius: 12,
-    backgroundColor: colors.accent,
-  },
-  primaryLabel: { color: colors.background, fontSize: 16, fontWeight: '700' },
-  secondary: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  secondaryLabel: { color: colors.text, fontSize: 15, fontWeight: '600' },
-  pressed: { opacity: 0.7 },
-});
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background },
+    content: { gap: 12, padding: 16 },
+    center: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 12,
+      padding: 24,
+      backgroundColor: colors.background,
+    },
+    card: {
+      gap: 8,
+      padding: 16,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    badge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+    badgeLive: { borderWidth: 1, borderColor: colors.accent },
+    badgeLiveText: { color: colors.accent, fontSize: 12, fontWeight: '700' },
+    badgeActive: { backgroundColor: colors.danger },
+    badgeEnded: { backgroundColor: colors.border },
+    badgeText: { color: colors.text, fontSize: 12, fontWeight: '700' },
+    title: { color: colors.text, fontSize: 22, fontWeight: '700', textAlign: 'left' },
+    sectionTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
+    text: { color: colors.text, fontSize: 15 },
+    strong: { color: colors.text, fontSize: 15, fontWeight: '700' },
+    muted: { color: colors.textMuted, fontSize: 14 },
+    caption: { color: colors.textMuted, fontSize: 12 },
+    error: { color: colors.danger, fontSize: 13 },
+    link: { color: colors.accent, fontSize: 15, textDecorationLine: 'underline', marginTop: 8 },
+    stats: { flexDirection: 'row', gap: 12 },
+    stat: {
+      flex: 1,
+      gap: 4,
+      padding: 14,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    statValue: { color: colors.text, fontSize: 24, fontWeight: '800' },
+    categoryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    primary: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 52,
+      paddingHorizontal: 20,
+      borderRadius: 12,
+      backgroundColor: colors.accent,
+    },
+    primaryLabel: { color: colors.background, fontSize: 16, fontWeight: '700' },
+    secondary: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 48,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    secondaryLabel: { color: colors.text, fontSize: 15, fontWeight: '600' },
+    pressed: { opacity: 0.7 },
+  });

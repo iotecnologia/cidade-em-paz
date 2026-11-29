@@ -25,7 +25,8 @@ import { type AppError, appError } from '@/constants/errors';
 import { buildCallScript } from '@/constants/legal';
 import { RENEWAL_MAX_DISTANCE_M } from '@/constants/map';
 import { NOISE_MEASURE_DURATION_MS } from '@/constants/noise';
-import { colors } from '@/constants/theme';
+import type { Palette } from '@/constants/theme';
+import { useColors, useThemedStyles } from '@/theme/ThemeProvider';
 import { type Coordinate, getCurrentCoordinate } from '@/hooks/useForegroundLocation';
 import { type NoiseMeterState, useNoiseMeter } from '@/hooks/useNoiseMeter';
 import { distanceMeters } from '@/lib/geo';
@@ -65,6 +66,7 @@ const SLIDE_FROM = 480;
  * Feito com o Modal do React Native: nenhuma dependência nativa nova.
  */
 export function ReportSheet({ visible, onClose, onReported, onOpenDossier, autoSend }: Props) {
+  const styles = useThemedStyles(makeStyles);
   // Enquanto envia, não deixa fechar (fundo, "voltar" do Android): a resposta precisa chegar.
   const [busy, setBusy] = useState(false);
   const requestClose = () => {
@@ -107,6 +109,8 @@ function SheetBody(props: {
   onOpenDossier: (alertId: string) => void;
   autoSend: RenewalCandidate | null;
 }) {
+  const colors = useColors();
+  const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const meter = useNoiseMeter();
   // Renovação abre direto em "Enviando…", sem piscar a tela de categorias.
@@ -345,6 +349,8 @@ function NoiseSection({
   onMeasure: () => void;
   onCancel: () => void;
 }) {
+  const colors = useColors();
+  const styles = useThemedStyles(makeStyles);
   const seconds = Math.round(NOISE_MEASURE_DURATION_MS / 1000);
   let body: ReactNode;
 
@@ -433,6 +439,7 @@ function NoiseSection({
 }
 
 function Header({ title, subtitle }: { title: string; subtitle?: string }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.header}>
       <Text style={styles.title}>{title}</Text>
@@ -448,6 +455,7 @@ function OptionButton(props: {
   disabled?: boolean;
   style?: ViewStyle;
 }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
       style={({ pressed }) => [
@@ -468,6 +476,7 @@ function OptionButton(props: {
 }
 
 function PrimaryButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
       style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
@@ -480,6 +489,7 @@ function PrimaryButton({ label, onPress }: { label: string; onPress: () => void 
 }
 
 function SecondaryButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
       style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
@@ -491,79 +501,80 @@ function SecondaryButton({ label, onPress }: { label: string; onPress: () => voi
   );
 }
 
-const styles = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0, 0, 0, 0.55)' },
-  sheet: {
-    maxHeight: '88%',
-    paddingTop: 8,
-    paddingHorizontal: 16,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  handle: {
-    alignSelf: 'center',
-    width: 40,
-    height: 4,
-    marginBottom: 8,
-    borderRadius: 2,
-    backgroundColor: colors.border,
-  },
-  content: { gap: 12, paddingTop: 8 },
-  header: { gap: 4 },
-  title: { color: colors.text, fontSize: 20, fontWeight: '700' },
-  muted: { color: colors.textMuted, fontSize: 14 },
-  text: { color: colors.text, fontSize: 15 },
-  strong: { fontWeight: '700' },
-  caption: { color: colors.textMuted, fontSize: 12 },
-  link: { color: colors.accent, fontSize: 15, fontWeight: '600' },
-  back: { color: colors.textMuted, fontSize: 14 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
-  gridItem: { width: '48%' },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 56,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background,
-  },
-  optionEmoji: { fontSize: 22 },
-  optionLabel: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '600' },
-  noiseBox: {
-    gap: 8,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.border,
-  },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  flex: { flex: 1 },
-  centered: { alignItems: 'center', gap: 12, paddingVertical: 32 },
-  primary: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 52,
-    borderRadius: 12,
-    backgroundColor: colors.accent,
-  },
-  primaryLabel: { color: colors.background, fontSize: 16, fontWeight: '700' },
-  secondary: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  secondaryLabel: { color: colors.text, fontSize: 15, fontWeight: '600' },
-  pressed: { opacity: 0.7 },
-  disabled: { opacity: 0.4 },
-});
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
+    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0, 0, 0, 0.55)' },
+    sheet: {
+      maxHeight: '88%',
+      paddingTop: 8,
+      paddingHorizontal: 16,
+      borderTopLeftRadius: 20,
+      borderTopRightRadius: 20,
+      borderWidth: 1,
+      borderBottomWidth: 0,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    handle: {
+      alignSelf: 'center',
+      width: 40,
+      height: 4,
+      marginBottom: 8,
+      borderRadius: 2,
+      backgroundColor: colors.border,
+    },
+    content: { gap: 12, paddingTop: 8 },
+    header: { gap: 4 },
+    title: { color: colors.text, fontSize: 20, fontWeight: '700' },
+    muted: { color: colors.textMuted, fontSize: 14 },
+    text: { color: colors.text, fontSize: 15 },
+    strong: { fontWeight: '700' },
+    caption: { color: colors.textMuted, fontSize: 12 },
+    link: { color: colors.accent, fontSize: 15, fontWeight: '600' },
+    back: { color: colors.textMuted, fontSize: 14 },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
+    gridItem: { width: '48%' },
+    option: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      minHeight: 56,
+      paddingHorizontal: 14,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.background,
+    },
+    optionEmoji: { fontSize: 22 },
+    optionLabel: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '600' },
+    noiseBox: {
+      gap: 8,
+      padding: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: colors.border,
+    },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    flex: { flex: 1 },
+    centered: { alignItems: 'center', gap: 12, paddingVertical: 32 },
+    primary: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 52,
+      borderRadius: 12,
+      backgroundColor: colors.accent,
+    },
+    primaryLabel: { color: colors.background, fontSize: 16, fontWeight: '700' },
+    secondary: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 48,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    secondaryLabel: { color: colors.text, fontSize: 15, fontWeight: '600' },
+    pressed: { opacity: 0.7 },
+    disabled: { opacity: 0.4 },
+  });

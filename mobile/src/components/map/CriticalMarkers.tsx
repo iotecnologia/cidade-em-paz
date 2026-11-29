@@ -2,7 +2,8 @@ import { Marker } from '@maplibre/maplibre-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '@/constants/theme';
+import type { Palette } from '@/constants/theme';
+import { useThemedStyles } from '@/theme/ThemeProvider';
 import { groupCriticalAlerts } from '@/lib/geo';
 import type { HeatmapCell } from '@/services/reports';
 
@@ -52,6 +53,7 @@ export function CriticalMarkers({ cells, onPress }: Props) {
 }
 
 function PulsingDot({ animated }: { animated: boolean }) {
+  const styles = useThemedStyles(makeStyles);
   const progress = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -103,24 +105,25 @@ function useReduceMotion(): boolean {
   return reduce;
 }
 
-const styles = StyleSheet.create({
-  box: { width: BOX, height: BOX, alignItems: 'center', justifyContent: 'center' },
-  ring: {
-    position: 'absolute',
-    width: DOT,
-    height: DOT,
-    borderRadius: DOT / 2,
-    backgroundColor: colors.danger,
-  },
-  dot: {
-    width: DOT,
-    height: DOT,
-    borderRadius: DOT / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: colors.text,
-    backgroundColor: colors.danger,
-  },
-  emoji: { fontSize: 16 },
-});
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
+    box: { width: BOX, height: BOX, alignItems: 'center', justifyContent: 'center' },
+    ring: {
+      position: 'absolute',
+      width: DOT,
+      height: DOT,
+      borderRadius: DOT / 2,
+      backgroundColor: colors.danger,
+    },
+    dot: {
+      width: DOT,
+      height: DOT,
+      borderRadius: DOT / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 2,
+      borderColor: colors.text,
+      backgroundColor: colors.danger,
+    },
+    emoji: { fontSize: 16 },
+  });
