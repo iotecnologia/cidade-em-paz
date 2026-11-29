@@ -1,4 +1,13 @@
-import { createContext, type ReactNode, useContext, useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { useColorScheme } from 'react-native';
 
 import { darkColors, lightColors, type Palette } from '@/constants/theme';
@@ -17,17 +26,38 @@ type ThemeContextValue = {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+/** Chave da escolha de tema no aparelho. Não é dado pessoal: só 'system' | 'light' | 'dark'. */
+const STORAGE_KEY = 'cidadeempaz:tema';
+
+function isPreference(value: unknown): value is ThemePreference {
+  return value === 'system' || value === 'light' || value === 'dark';
+}
+
 /**
- * Tema do app: "system" segue o celular (useColorScheme); "light"/"dark" forçam.
- * Por enquanto a escolha só vive em memória (seletor do DEBUG). A escolha em
- * produção, salva no aparelho, entra depois.
- *
- * Atenção: enquanto o app.json tiver userInterfaceStyle "dark", o Android informa
- * sempre "dark" ao app — "system" só segue o celular depois do build novo.
+ * Tema do app: "system" (padrão) segue o celular (useColorScheme); "light"/"dark"
+ * forçam. A escolha é feita no menu ☰ e salva no AsyncStorage. A leitura acontece
+ * enquanto a tela "Conectando…" espera a sessão; se falhar, fica "system".
  */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const systemScheme = useColorScheme();
-  const [preference, setPreference] = useState<ThemePreference>('system');
+  const [preference, setPreferenceState] = useState<ThemePreference>('system');
+
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then((saved) => {
+        if (!cancelled && isPreference(saved)) setPreferenceState(saved);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const setPreference = useCallback((next: ThemePreference) => {
+    setPreferenceState(next);
+    AsyncStorage.setItem(STORAGE_KEY, next).catch(() => undefined);
+  }, []);
   const scheme: ColorScheme =
     preference === 'system' ? (systemScheme === 'light' ? 'light' : 'dark') : preference;
 
@@ -38,7 +68,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       preference,
       setPreference,
     }),
-    [scheme, preference],
+    [scheme, preference, setPreference],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

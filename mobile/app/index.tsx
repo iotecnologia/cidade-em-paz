@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DebugPanel } from '@/components/DebugPanel';
 import { CriticalMarkers } from '@/components/map/CriticalMarkers';
+import { AppMenu } from '@/components/menu/AppMenu';
 import { HeatmapLayer } from '@/components/map/HeatmapLayer';
 import { NeighborsCard } from '@/components/map/NeighborsCard';
 import { RenewButton } from '@/components/report/RenewButton';
@@ -228,8 +229,11 @@ export default function MapScreen() {
         <CriticalMarkers cells={polling.cells} onPress={openAlert} />
       </MapLibreMap>
 
-      {/* Topo: avisos e DEBUG */}
+      {/* Topo: menu ☰ à direita (a atribuição do mapa fica à esquerda), DEBUG e avisos */}
       <View style={[styles.top, { top: insets.top + 8 }]} pointerEvents="box-none">
+        <View style={styles.menuRow} pointerEvents="box-none">
+          <AppMenu />
+        </View>
         {__DEV__ ? <DebugPanel onReported={polling.refresh} /> : null}
         {bannerText ? (
           <View style={styles.banner}>
@@ -291,6 +295,7 @@ const makeStyles = (colors: Palette) =>
     },
     muted: { color: colors.textMuted, fontSize: 15 },
     top: { position: 'absolute', left: 16, right: 16, gap: 8 },
+    menuRow: { flexDirection: 'row', justifyContent: 'flex-end' },
     banner: {
       padding: 12,
       borderRadius: 10,
