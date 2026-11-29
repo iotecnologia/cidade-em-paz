@@ -46,11 +46,19 @@ function isTooLarge(bbox: BoundingBox): boolean {
  * - quando o mapa para de se mover, espera 1 s e busca de novo, reiniciando o relógio;
  * - pausa quando o app sai do primeiro plano e volta a buscar ao reabrir.
  */
-export function useHeatmapPolling(viewport: Viewport | null): HeatmapPollingState {
+export function useHeatmapPolling(
+  viewport: Viewport | null,
+): HeatmapPollingState & { refresh: () => void } {
   const [state, setState] = useState<HeatmapPollingState>(INITIAL_STATE);
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   // Cada busca recebe um número; respostas de buscas antigas são descartadas.
   const requestIdRef = useRef(0);
+  // Último viewport, para o refresh() manual (ex.: logo depois de enviar um relato).
+  const viewportRef = useRef(viewport);
+
+  useEffect(() => {
+    viewportRef.current = viewport;
+  }, [viewport]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (next) => {
@@ -106,5 +114,10 @@ export function useHeatmapPolling(viewport: Viewport | null): HeatmapPollingStat
     };
   }, [viewport, appActive, fetchNow]);
 
-  return state;
+  /** Busca agora, sem esperar o próximo ciclo de 45 s. Não reinicia o relógio. */
+  const refresh = useCallback(() => {
+    if (viewportRef.current) void fetchNow(viewportRef.current);
+  }, [fetchNow]);
+
+  return { ...state, refresh };
 }
