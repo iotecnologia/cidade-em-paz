@@ -57,13 +57,15 @@
 * **Qualidade:** rodar `npx tsc --noEmit` antes de cada commit; não commitar com erro de tipo.
 * **Commits atômicos:** pequenos e descritivos (mostrar a mensagem antes). Ao final de cada etapa, resumir em **O que fizemos / Onde estamos / Para onde vamos** e atualizar o checklist abaixo.
 * **Branches e Pull Request:** cada passo é feito numa branch própria `passo-N` (ex.: `passo-3`), criada a partir da `main` atualizada. Nunca commitar direto na `main`. Fazer push ao final de cada commit (nada fica só no container) e levar o passo para a `main` via Pull Request.
-* **Limite do ambiente:** a sessão roda na nuvem; o teste em celular é feito por mim após o build no EAS.
+* **Ambiente:** o Claude Code roda localmente no Windows do Oliver. O Metro roda em outro terminal com o dev build no Android — não rodar `expo start` nem `eas build` sem pedir. O `gh` não está instalado: PRs são abertos pelo Oliver no navegador.
 
 ---
 
 ## 6. Pendências antes do lançamento
 - [ ] Avaliar o mapa seguindo o tema do celular (claro/escuro) em vez de sempre Dark Mode.
 - [ ] **Scripts de `supabase/scripts/` (simulação) só podem rodar antes do lançamento.** Depois do lançamento, só num projeto Supabase separado de desenvolvimento — **nunca em produção**. Antes de lançar, rodar `limpar_simulacao.sql` e conferir que não sobrou usuário com `raw_app_meta_data.simulacao = true`.
+- [ ] Carregar polígonos de bairros em `neighborhoods` via migração nova.
+- [ ] Política de privacidade LGPD (dados pseudonimizados) + formulário Data Safety da Play Store.
 
 ---
 
