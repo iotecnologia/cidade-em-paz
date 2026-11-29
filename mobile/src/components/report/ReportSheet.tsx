@@ -253,7 +253,7 @@ function SheetBody(props: {
 function successText(usersNearby: number): string {
   const others = usersNearby - 1;
   if (others <= 0) {
-    return 'Seu relato é sigiloso: ele não pede seu nome e nunca é mostrado aos seus vizinhos. Ele fica ativo por 3 horas e se soma aos relatos de outros moradores da região.';
+    return 'Seu relato é sigiloso: ele não pede seu nome e nunca é mostrado aos seus vizinhos. Ele já está valendo e se soma aos relatos de outros moradores da região.';
   }
   return others === 1
     ? 'Você não está sozinho: mais 1 vizinho também relatou nesta região.'
@@ -286,7 +286,7 @@ function ErrorContent({
     return (
       <>
         <Header
-          title={error.code === 'RATE_LIMIT_AREA' ? 'Seu relato já está contando' : 'Limite de relatos atingido'}
+          title={error.code === 'RATE_LIMIT_AREA' ? 'Seu relato já está contando' : 'Seus relatos já estão valendo'}
           subtitle={error.message}
         />
         {/* Quem caiu no limite já tem relato ativo: a ligação continua disponível (regra 14). */}

@@ -33,7 +33,7 @@ function headline({ users_150m: total, includes_me: me }: ActiveNeighbors): stri
 /** Card fixo sobre o mapa: "X vizinhos estão relatando nesta região agora". */
 export function NeighborsCard({ neighbors, loading, tooLarge, error }: Props) {
   let title: string;
-  let subtitle: string | null = 'Raio de 150 m do centro do mapa · últimas 3 horas';
+  let subtitle: string | null = 'Relatos recentes perto do centro do mapa';
 
   if (tooLarge) {
     title = 'Aproxime o mapa para ver os vizinhos desta região';

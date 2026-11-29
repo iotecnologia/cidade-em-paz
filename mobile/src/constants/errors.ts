@@ -15,10 +15,10 @@ export type ErrorCode = BackendErrorCode | 'NETWORK' | 'UNKNOWN';
 export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   NOT_AUTHENTICATED: 'Sua sessão expirou. Feche e abra o app de novo.',
   INVALID_LOCATION: 'Não foi possível usar sua localização. Ative o GPS e tente de novo.',
+  // Regra 15: sem números nem regras técnicas nas mensagens de limite.
   RATE_LIMIT_AREA:
-    'Seu relato desta região já está valendo — ele fica ativo no mapa por 3 horas. Você poderá registrar de novo aqui em até 1 hora.',
-  RATE_LIMIT_NIGHT:
-    'Você chegou ao limite de 5 relatos em 12 horas, que protege o mapa contra abuso. Os relatos que você já fez continuam valendo.',
+    'Seu relato desta região já está valendo. Você poderá relatar de novo aqui mais tarde.',
+  RATE_LIMIT_NIGHT: 'Seus relatos já estão valendo. Você poderá relatar de novo mais tarde.',
   BBOX_TOO_LARGE: 'A área do mapa está grande demais. Aproxime o mapa para ver os relatos.',
   NETWORK: 'Sem conexão com o servidor. Verifique sua internet e tente de novo.',
   UNKNOWN: 'Algo deu errado. Tente novamente em instantes.',
