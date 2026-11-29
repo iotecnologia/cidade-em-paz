@@ -24,6 +24,12 @@ export const FALLBACK_ZOOM = 12;
 export const CRITICAL_TAP_RADIUS_M = 150;
 
 /**
+ * Distância máxima entre o GPS atual e o centro da célula do último relato para
+ * mostrar "O barulho continua". Espelha os 200 m da renovação no create_report (0005).
+ */
+export const RENEWAL_MAX_DISTANCE_M = 200;
+
+/**
  * k-anonimato (regra 13): mínimo de moradores distintos para uma região aparecer a
  * terceiros. ESPELHA public.k_anonymity_min() (supabase/migrations/0003_k_anonymity.sql)
  * e serve só para o texto do card — quem aplica a regra é o backend.

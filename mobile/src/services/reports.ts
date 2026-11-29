@@ -105,6 +105,49 @@ export async function countActiveNeighbors(
   return { data: data as ActiveNeighbors, error: null };
 }
 
+// ----------------------------------------------------------- get_renewal_status
+
+/** Retorno bruto de get_renewal_status (0005_renewal.sql). */
+type RenewalStatusRow = {
+  renewable: boolean;
+  category?: ReportCategory;
+  annoyance?: AnnoyanceLevel;
+  lat?: number;
+  lng?: number;
+};
+
+/** Último relato do próprio usuário que já pode ser renovado ("O barulho continua"). */
+export type RenewalCandidate = {
+  category: ReportCategory;
+  annoyance: AnnoyanceLevel;
+  /** Centro da célula (~100 m) do último relato. Só em memória, para comparar com o GPS. */
+  center: { lat: number; lng: number };
+};
+
+/**
+ * Sem parâmetros: o GPS NÃO vai nesta chamada (regra 6). Devolve null em `data`
+ * quando não há relato que possa ser renovado agora.
+ */
+export async function getRenewalStatus(): Promise<ServiceResult<RenewalCandidate | null>> {
+  const { data, error, status } = await supabase.rpc('get_renewal_status');
+  if (error) return { data: null, error: toAppError(error, status) };
+
+  const row = data as RenewalStatusRow | null;
+  if (
+    !row?.renewable ||
+    !row.category ||
+    !row.annoyance ||
+    typeof row.lat !== 'number' ||
+    typeof row.lng !== 'number'
+  ) {
+    return { data: null, error: null };
+  }
+  return {
+    data: { category: row.category, annoyance: row.annoyance, center: { lat: row.lat, lng: row.lng } },
+    error: null,
+  };
+}
+
 // -------------------------------------------------------------------- get_alert
 
 /** Dados agregados do Dossiê (Parte 8 do SQL). Sem user_id nem pontos individuais. */

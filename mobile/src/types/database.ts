@@ -62,6 +62,11 @@ export type Database = {
         };
         Returns: Json;
       };
+      // 0005_renewal.sql
+      get_renewal_status: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
     };
     Enums: {
       report_category: 'baile_festa' | 'bar_comercio' | 'carro_som' | 'vizinho' | 'evento_obra';

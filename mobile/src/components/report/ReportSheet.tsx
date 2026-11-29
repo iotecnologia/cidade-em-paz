@@ -23,11 +23,13 @@ import {
 import { CallPoliceSection } from '@/components/emergency/CallPoliceSection';
 import { type AppError, appError } from '@/constants/errors';
 import { buildCallScript } from '@/constants/legal';
+import { RENEWAL_MAX_DISTANCE_M } from '@/constants/map';
 import { NOISE_MEASURE_DURATION_MS } from '@/constants/noise';
 import { colors } from '@/constants/theme';
 import { type Coordinate, getCurrentCoordinate } from '@/hooks/useForegroundLocation';
 import { type NoiseMeterState, useNoiseMeter } from '@/hooks/useNoiseMeter';
-import { createReport, type CreateReportResult } from '@/services/reports';
+import { distanceMeters } from '@/lib/geo';
+import { createReport, type CreateReportResult, type RenewalCandidate } from '@/services/reports';
 import type { AnnoyanceLevel, NoiseLevel, ReportCategory } from '@/types/database';
 
 type Props = {
@@ -37,6 +39,11 @@ type Props = {
   onReported: (result: CreateReportResult) => void;
   /** Chamado ao tocar em "Ver Dossiê" quando o relato entrou num alerta. */
   onOpenDossier: (alertId: string) => void;
+  /**
+   * "O barulho continua": abre já enviando, com a categoria e o nível do último relato
+   * (sem medição — ela é do momento). null/ausente = fluxo normal de 2 toques.
+   */
+  autoSend?: RenewalCandidate | null;
 };
 
 type Choice = { category: ReportCategory; annoyance: AnnoyanceLevel; noiseLevel?: NoiseLevel };
@@ -57,7 +64,7 @@ const SLIDE_FROM = 480;
  * Medição do microfone opcional antes do toque 2. Sem TextInput (regra 7).
  * Feito com o Modal do React Native: nenhuma dependência nativa nova.
  */
-export function ReportSheet({ visible, onClose, onReported, onOpenDossier }: Props) {
+export function ReportSheet({ visible, onClose, onReported, onOpenDossier, autoSend }: Props) {
   // Enquanto envia, não deixa fechar (fundo, "voltar" do Android): a resposta precisa chegar.
   const [busy, setBusy] = useState(false);
   const requestClose = () => {
@@ -86,6 +93,7 @@ export function ReportSheet({ visible, onClose, onReported, onOpenDossier }: Pro
           onClose={requestClose}
           onReported={onReported}
           onOpenDossier={onOpenDossier}
+          autoSend={autoSend ?? null}
         />
       </View>
     </Modal>
@@ -97,11 +105,15 @@ function SheetBody(props: {
   onClose: () => void;
   onReported: (result: CreateReportResult) => void;
   onOpenDossier: (alertId: string) => void;
+  autoSend: RenewalCandidate | null;
 }) {
   const insets = useSafeAreaInsets();
   const meter = useNoiseMeter();
-  const [step, setStep] = useState<Step>({ name: 'category' });
+  // Renovação abre direto em "Enviando…", sem piscar a tela de categorias.
+  const [step, setStep] = useState<Step>(props.autoSend ? { name: 'sending' } : { name: 'category' });
   const translateY = useRef(new Animated.Value(SLIDE_FROM)).current;
+  // Lido uma vez ao montar: cada abertura do sheet é uma sessão nova.
+  const autoSendRef = useRef(props.autoSend);
 
   // GPS (regra 6): a leitura começa ao abrir, para o envio não esperar. Vive só nesta
   // referência em memória, é usada uma vez pela RPC e descartada.
@@ -115,18 +127,37 @@ function SheetBody(props: {
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
+
+    const renewal = autoSendRef.current;
+    if (renewal) {
+      void send(
+        { category: renewal.category, annoyance: renewal.annoyance },
+        renewal.center,
+      );
+    }
     return () => {
       coordsRef.current = null;
     };
+    // `send` usa só refs e setters estáveis; roda uma vez por abertura.
   }, [translateY]);
 
-  async function send(choice: Choice) {
+  /**
+   * Envia o relato. `renewalCenter` (só na renovação): se o GPS lido agora estiver a mais
+   * de 200 m do último relato, não envia e volta ao fluxo normal de 2 toques.
+   */
+  async function send(choice: Choice, renewalCenter?: Coordinate) {
     meter.cancel();
     setStep({ name: 'sending' });
     props.onBusyChange(true);
 
     const coords = await (coordsRef.current ?? getCurrentCoordinate());
     coordsRef.current = null; // nova tentativa = nova leitura do GPS
+
+    if (renewalCenter && (!coords || distanceMeters(coords, renewalCenter) > RENEWAL_MAX_DISTANCE_M)) {
+      props.onBusyChange(false);
+      setStep({ name: 'category' });
+      return;
+    }
 
     const response = coords
       ? await createReport({ ...coords, ...choice })

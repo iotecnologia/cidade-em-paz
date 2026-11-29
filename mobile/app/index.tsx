@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DebugPanel } from '@/components/DebugPanel';
 import { HeatmapLayer } from '@/components/map/HeatmapLayer';
 import { NeighborsCard } from '@/components/map/NeighborsCard';
+import { RenewButton } from '@/components/report/RenewButton';
 import { ReportButton } from '@/components/report/ReportButton';
 import { ReportSheet } from '@/components/report/ReportSheet';
 import {
@@ -37,7 +38,9 @@ import {
 import { colors } from '@/constants/theme';
 import { useForegroundLocation } from '@/hooks/useForegroundLocation';
 import { useHeatmapPolling, type Viewport } from '@/hooks/useHeatmapPolling';
+import { useRenewal } from '@/hooks/useRenewal';
 import { findCriticalAlertAt } from '@/lib/geo';
+import type { RenewalCandidate } from '@/services/reports';
 
 /** Converte o formato do MapLibre ([oeste, sul, leste, norte] e [lng, lat]) no nosso. */
 function toViewport(bounds: LngLatBounds, center: LngLat): Viewport {
@@ -57,7 +60,10 @@ export default function MapScreen() {
   const [viewport, setViewport] = useState<Viewport | null>(null);
   const [mapLoaded, setMapLoaded] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  // Renovação escolhida ao tocar em "O barulho continua"; null = fluxo normal.
+  const [autoSend, setAutoSend] = useState<RenewalCandidate | null>(null);
   const polling = useHeatmapPolling(viewport);
+  const renewal = useRenewal(location.status === 'granted');
 
   // Posição de abertura da câmera: calculada uma vez só (o Camera só lê no início).
   const startRef = useRef<InitialViewState | null>(null);
@@ -121,6 +127,18 @@ export default function MapScreen() {
       // Sem problema: o onRegionDidChange preenche no próximo movimento.
     }
   }, []);
+
+  // Abre o sheet: `candidate` = renovação com 1 toque; null = relato novo em 2 toques.
+  function openReport(candidate: RenewalCandidate | null) {
+    setAutoSend(candidate);
+    setReportOpen(true);
+  }
+
+  // Depois de um relato: mapa e status da renovação buscam de novo na hora.
+  function handleReported() {
+    polling.refresh();
+    renewal.refresh();
+  }
 
   // Relato entrou num alerta: fecha o sheet e abre o Dossiê (conteúdo real no Passo 5).
   function handleOpenDossier(alertId: string) {
@@ -217,14 +235,18 @@ export default function MapScreen() {
           tooLarge={polling.tooLarge}
           error={polling.error}
         />
-        <ReportButton disabled={location.status !== 'granted'} onPress={() => setReportOpen(true)} />
+        {renewal.candidate ? (
+          <RenewButton onPress={() => openReport(renewal.candidate)} />
+        ) : null}
+        <ReportButton disabled={location.status !== 'granted'} onPress={() => openReport(null)} />
       </View>
 
       <ReportSheet
         visible={reportOpen}
         onClose={() => setReportOpen(false)}
-        onReported={polling.refresh}
+        onReported={handleReported}
         onOpenDossier={handleOpenDossier}
+        autoSend={autoSend}
       />
     </View>
   );
