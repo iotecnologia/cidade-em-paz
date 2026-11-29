@@ -20,7 +20,9 @@ import {
   NOISE_LEVELS,
   REPORT_CATEGORIES,
 } from '@/constants/categories';
+import { CallPoliceSection } from '@/components/emergency/CallPoliceSection';
 import { type AppError, appError } from '@/constants/errors';
+import { buildCallScript } from '@/constants/legal';
 import { NOISE_MEASURE_DURATION_MS } from '@/constants/noise';
 import { colors } from '@/constants/theme';
 import { type Coordinate, getCurrentCoordinate } from '@/hooks/useForegroundLocation';
@@ -43,7 +45,7 @@ type Step =
   | { name: 'category' }
   | { name: 'annoyance'; category: ReportCategory }
   | { name: 'sending' }
-  | { name: 'success'; result: CreateReportResult }
+  | { name: 'success'; result: CreateReportResult; choice: Choice }
   | { name: 'error'; error: AppError; choice: Choice };
 
 /** Distância (px) de onde a folha sobe ao abrir. */
@@ -135,7 +137,7 @@ function SheetBody(props: {
       setStep({ name: 'error', error: response.error, choice });
       return;
     }
-    setStep({ name: 'success', result: response.data });
+    setStep({ name: 'success', result: response.data, choice });
     props.onReported(response.data);
   }
 
@@ -226,6 +228,8 @@ function SheetBody(props: {
                 />
               </>
             ) : null}
+            {/* Regra 14: ligação disponível desde o primeiro relato, mesmo sozinho. */}
+            <CallPoliceSection script={successScript(step.result, step.choice)} />
             <SecondaryButton label="Fechar" onPress={props.onClose} />
           </>
         ) : null}
@@ -256,6 +260,18 @@ function successText(usersNearby: number): string {
     : `Você não está sozinho: mais ${others} vizinhos também relataram nesta região.`;
 }
 
+/**
+ * Script da ligação após o relato. Com alert_id, versão com quórum: users_nearby conta
+ * moradores distintos das últimas 3 h, então a frase cita "nas últimas horas" (regra 15).
+ * Sem alerta, versão "sozinho", já com a fonte escolhida.
+ */
+function successScript(result: CreateReportResult, choice: Choice): string {
+  return buildCallScript({
+    category: choice.category,
+    confirmation: result.alert_id ? { kind: 'hours', users: result.users_nearby } : null,
+  });
+}
+
 function ErrorContent({
   error,
   onRetry,
@@ -273,6 +289,8 @@ function ErrorContent({
           title={error.code === 'RATE_LIMIT_AREA' ? 'Seu relato já está contando' : 'Limite de relatos atingido'}
           subtitle={error.message}
         />
+        {/* Quem caiu no limite já tem relato ativo: a ligação continua disponível (regra 14). */}
+        <CallPoliceSection script={buildCallScript({})} />
         <PrimaryButton label="Entendi" onPress={onClose} />
       </>
     );
