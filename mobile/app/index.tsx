@@ -28,6 +28,7 @@ import { NeighborsCard } from '@/components/map/NeighborsCard';
 import { ReportButton } from '@/components/report/ReportButton';
 import { ReportSheet } from '@/components/report/ReportSheet';
 import {
+  CRITICAL_TAP_RADIUS_M,
   FALLBACK_CENTER,
   FALLBACK_ZOOM,
   INITIAL_ZOOM,
@@ -36,6 +37,7 @@ import {
 import { colors } from '@/constants/theme';
 import { useForegroundLocation } from '@/hooks/useForegroundLocation';
 import { useHeatmapPolling, type Viewport } from '@/hooks/useHeatmapPolling';
+import { findCriticalAlertAt } from '@/lib/geo';
 
 /** Converte o formato do MapLibre ([oeste, sul, leste, norte] e [lng, lat]) no nosso. */
 function toViewport(bounds: LngLatBounds, center: LngLat): Viewport {
@@ -72,6 +74,17 @@ export default function MapScreen() {
       setViewport(toViewport(bounds, center));
     },
     [],
+  );
+
+  // Toque no mapa: perto de uma região crítica com alerta, abre o Dossiê dela (Tela 3).
+  const cells = polling.cells;
+  const handleMapPress = useCallback(
+    (event: NativeSyntheticEvent<{ lngLat: LngLat }>) => {
+      const [lng, lat] = event.nativeEvent.lngLat;
+      const alertId = findCriticalAlertAt(cells, { lat, lng }, CRITICAL_TAP_RADIUS_M);
+      if (alertId) router.push({ pathname: '/alerta/[id]', params: { id: alertId } });
+    },
+    [cells],
   );
 
   // Durante o movimento: marca cedo que foi o dedo, antes de o GPS preciso chegar.
@@ -165,6 +178,7 @@ export default function MapScreen() {
         attributionPosition={{ top: insets.top + 8, left: 8 }}
         onRegionIsChanging={handleRegionIsChanging}
         onRegionDidChange={handleRegionDidChange}
+        onPress={handleMapPress}
         onDidFinishLoadingMap={() => void handleMapLoaded()}
       >
         <Camera ref={cameraRef} initialViewState={startRef.current} />
