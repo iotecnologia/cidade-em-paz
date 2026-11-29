@@ -20,6 +20,13 @@ export const FALLBACK_CENTER = { lat: -22.9056, lng: -47.0608 } as const;
 /** Zoom do centro de reserva: mostra a cidade inteira cabendo no limite de 0,5°. */
 export const FALLBACK_ZOOM = 12;
 
+/**
+ * k-anonimato (regra 13): mínimo de moradores distintos para uma região aparecer a
+ * terceiros. ESPELHA public.k_anonymity_min() (supabase/migrations/0003_k_anonymity.sql)
+ * e serve só para o texto do card — quem aplica a regra é o backend.
+ */
+export const K_ANONYMITY_MIN = 3;
+
 /** Cor base de cada nível que o backend calcula (campo `level`). Ordem = de baixo para cima. */
 export const HEATMAP_LEVELS: readonly { level: HeatmapLevel; rgb: string }[] = [
   { level: 'amarelo', rgb: '250, 204, 21' },

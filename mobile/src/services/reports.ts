@@ -22,7 +22,10 @@ export type CreateReportResult = {
   report_id: string;
   /** null enquanto a região ainda não tem dossiê. */
   alert_id: string | null;
-  /** Moradores distintos ativos (3 h) num raio de 150 m. */
+  /**
+   * Moradores distintos ativos (3 h) num raio de 150 m, contando o autor.
+   * Abaixo do k-anonimato (0003) vem 1: o backend não revela se há outros.
+   */
   users_nearby: number;
 };
 
@@ -80,7 +83,10 @@ export async function getActiveHeatmap(bbox: BoundingBox): Promise<ServiceResult
 
 /** Retorno de count_active_neighbors (0002_count_active_neighbors.sql). */
 export type ActiveNeighbors = {
-  /** Moradores DISTINTOS ativos (3 h) a até 150 m do ponto (já encaixado na grade). */
+  /**
+   * Moradores DISTINTOS ativos (3 h) a até 150 m do ponto (já encaixado na grade).
+   * Abaixo do k-anonimato (0003): 0 para quem não reportou, 1 para o autor.
+   */
   users_150m: number;
   /** true se o próprio usuário está entre eles (para "Você e mais X vizinhos"). */
   includes_me: boolean;

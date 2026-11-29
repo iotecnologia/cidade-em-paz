@@ -1,6 +1,7 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import type { AppError } from '@/constants/errors';
+import { K_ANONYMITY_MIN } from '@/constants/map';
 import { colors } from '@/constants/theme';
 import type { ActiveNeighbors } from '@/services/reports';
 
@@ -36,6 +37,10 @@ export function NeighborsCard({ neighbors, loading, tooLarge, error }: Props) {
     subtitle = null;
   } else if (neighbors) {
     title = headline(neighbors);
+    // Abaixo de K o backend devolve 1 para o autor: a mancha dele só ele vê (regra 13).
+    if (neighbors.includes_me && neighbors.users_150m <= 1) {
+      subtitle = `Sua mancha fica visível para outros moradores a partir de ${K_ANONYMITY_MIN} vizinhos.`;
+    }
   } else if (error) {
     title = error.message;
     subtitle = null;
