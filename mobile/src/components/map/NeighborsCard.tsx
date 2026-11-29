@@ -11,6 +11,8 @@ type Props = {
   error: AppError | null;
 };
 
+const INVITE_TEXT = 'Barulho incomodando? Relate em 2 toques. É sigiloso.';
+
 /**
  * Frase principal do card. Os números vêm de count_active_neighbors, que conta
  * moradores DISTINTOS (regra 11). Quando o próprio usuário está entre eles, ele
@@ -22,8 +24,9 @@ function headline({ users_150m: total, includes_me: me }: ActiveNeighbors): stri
     if (others <= 0) return '✓ Seu relato está ativo e protegido';
     return `Você e mais ${others} ${others === 1 ? 'vizinho' : 'vizinhos'} estão relatando nesta região agora`;
   }
-  // 0 também vem quando há 1 ou 2 moradores abaixo do k-anonimato: o texto vale nos dois casos.
-  if (total === 0) return 'Ainda não há relatos suficientes nesta região';
+  // 0 = nenhum ou poucos moradores (abaixo do k-anonimato). Nunca informar ausência
+  // nem poucos relatos (regra 15): o card convida a relatar.
+  if (total === 0) return INVITE_TEXT;
   return `${total} ${total === 1 ? 'vizinho está relatando' : 'vizinhos estão relatando'} nesta região agora`;
 }
 
@@ -40,6 +43,9 @@ export function NeighborsCard({ neighbors, loading, tooLarge, error }: Props) {
     // Abaixo de K o backend devolve 1 para o autor (regra 13). Sem revelar o limite (regra 15).
     if (neighbors.includes_me && neighbors.users_150m <= 1) {
       subtitle = 'Quanto mais moradores relatarem, mais força a região ganha.';
+    } else if (!neighbors.includes_me && neighbors.users_150m === 0) {
+      // Convite: sem a linha de raio/janela, que só faz sentido junto de uma contagem.
+      subtitle = null;
     }
   } else if (error) {
     title = error.message;
