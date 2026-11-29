@@ -15,6 +15,8 @@ export const REPORT_CATEGORIES: readonly Option<ReportCategory>[] = [
   { value: 'carro_som', emoji: '🚗', label: 'Carro de som' },
   { value: 'vizinho', emoji: '🏠', label: 'Vizinho' },
   { value: 'evento_obra', emoji: '🏗️', label: 'Evento / obra' },
+  // 0008_category_animals.sql — 6ª opção, fecha a grade 2 × 3 do ReportSheet.
+  { value: 'animais', emoji: '🐕', label: 'Animais / latidos' },
 ];
 
 /** Termômetro de incômodo escolhido pelo morador (enum annoyance_level). */

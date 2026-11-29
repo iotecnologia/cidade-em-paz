@@ -69,7 +69,14 @@ export type Database = {
       };
     };
     Enums: {
-      report_category: 'baile_festa' | 'bar_comercio' | 'carro_som' | 'vizinho' | 'evento_obra';
+      // 'animais' entrou na 0008_category_animals.sql
+      report_category:
+        | 'baile_festa'
+        | 'bar_comercio'
+        | 'carro_som'
+        | 'vizinho'
+        | 'evento_obra'
+        | 'animais';
       annoyance_level: 'moderado' | 'alto' | 'insuportavel';
       noise_level: 'moderado' | 'alto' | 'muito_alto';
     };
