@@ -1,7 +1,6 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import type { AppError } from '@/constants/errors';
-import { K_ANONYMITY_MIN } from '@/constants/map';
 import { colors } from '@/constants/theme';
 import type { ActiveNeighbors } from '@/services/reports';
 
@@ -15,19 +14,20 @@ type Props = {
 /**
  * Frase principal do card. Os números vêm de count_active_neighbors, que conta
  * moradores DISTINTOS (regra 11). Quando o próprio usuário está entre eles, ele
- * não é chamado de "vizinho" de si mesmo.
+ * não é chamado de "vizinho" de si mesmo. Linguagem de acolhimento (regra 15).
  */
 function headline({ users_150m: total, includes_me: me }: ActiveNeighbors): string {
   if (me) {
     const others = total - 1;
-    if (others <= 0) return 'Só você está reportando nesta região agora';
-    return `Você e mais ${others} ${others === 1 ? 'vizinho' : 'vizinhos'} reportando nesta região agora`;
+    if (others <= 0) return '✓ Seu relato está ativo e protegido';
+    return `Você e mais ${others} ${others === 1 ? 'vizinho' : 'vizinhos'} estão relatando nesta região agora`;
   }
-  if (total === 0) return 'Nenhum vizinho reportando nesta região agora';
-  return `${total} ${total === 1 ? 'vizinho reportando' : 'vizinhos reportando'} nesta região agora`;
+  // 0 também vem quando há 1 ou 2 moradores abaixo do k-anonimato: o texto vale nos dois casos.
+  if (total === 0) return 'Ainda não há relatos suficientes nesta região';
+  return `${total} ${total === 1 ? 'vizinho está relatando' : 'vizinhos estão relatando'} nesta região agora`;
 }
 
-/** Card fixo sobre o mapa: "X vizinhos reportando nesta região agora". */
+/** Card fixo sobre o mapa: "X vizinhos estão relatando nesta região agora". */
 export function NeighborsCard({ neighbors, loading, tooLarge, error }: Props) {
   let title: string;
   let subtitle: string | null = 'Raio de 150 m do centro do mapa · últimas 3 horas';
@@ -37,9 +37,9 @@ export function NeighborsCard({ neighbors, loading, tooLarge, error }: Props) {
     subtitle = null;
   } else if (neighbors) {
     title = headline(neighbors);
-    // Abaixo de K o backend devolve 1 para o autor: a mancha dele só ele vê (regra 13).
+    // Abaixo de K o backend devolve 1 para o autor (regra 13). Sem revelar o limite (regra 15).
     if (neighbors.includes_me && neighbors.users_150m <= 1) {
-      subtitle = `Sua mancha fica visível para outros moradores a partir de ${K_ANONYMITY_MIN} vizinhos.`;
+      subtitle = 'Quanto mais moradores relatarem, mais força a região ganha.';
     }
   } else if (error) {
     title = error.message;

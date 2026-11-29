@@ -21,7 +21,6 @@ import {
   REPORT_CATEGORIES,
 } from '@/constants/categories';
 import { type AppError, appError } from '@/constants/errors';
-import { K_ANONYMITY_MIN } from '@/constants/map';
 import { NOISE_MEASURE_DURATION_MS } from '@/constants/noise';
 import { colors } from '@/constants/theme';
 import { type Coordinate, getCurrentCoordinate } from '@/hooks/useForegroundLocation';
@@ -212,7 +211,10 @@ function SheetBody(props: {
 
         {step.name === 'success' ? (
           <>
-            <Header title="✓ Relato registrado" subtitle={successText(step.result.users_nearby)} />
+            <Header
+              title="✓ Relato registrado com sucesso"
+              subtitle={successText(step.result.users_nearby)}
+            />
             {step.result.alert_id ? (
               <>
                 <Text style={styles.text}>
@@ -240,13 +242,18 @@ function SheetBody(props: {
   );
 }
 
-/** Texto de sucesso a partir do users_nearby (já mascarado pelo backend abaixo de K). */
+/**
+ * Texto de sucesso a partir do users_nearby (já mascarado pelo backend abaixo de K).
+ * Linguagem de acolhimento (regra 15): deu certo, está protegido, não está sozinho.
+ */
 function successText(usersNearby: number): string {
   const others = usersNearby - 1;
   if (others <= 0) {
-    return `Por enquanto só você está reportando nesta região. Sua mancha fica visível para outros moradores a partir de ${K_ANONYMITY_MIN} vizinhos.`;
+    return 'Seu relato é sigiloso: ele não pede seu nome e nunca é mostrado aos seus vizinhos. Ele fica ativo por 3 horas e se soma aos relatos de outros moradores da região.';
   }
-  return `Você e mais ${others} ${others === 1 ? 'vizinho' : 'vizinhos'} reportando nesta região agora.`;
+  return others === 1
+    ? 'Você não está sozinho: mais 1 vizinho também relatou nesta região.'
+    : `Você não está sozinho: mais ${others} vizinhos também relataram nesta região.`;
 }
 
 function ErrorContent({
