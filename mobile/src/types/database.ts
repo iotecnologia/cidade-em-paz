@@ -1,4 +1,4 @@
-// ESCRITO À MÃO a partir de supabase/migrations/0001_init.sql (o CLI do Supabase não
+// ESCRITO À MÃO a partir de supabase/migrations/ (0001_init.sql, 0002_...) (o CLI do Supabase não
 // estava logado na sessão em que este arquivo foi criado). Segue o mesmo formato do
 // `supabase gen types typescript`, para poder ser trocado pelo arquivo gerado depois:
 //   npx supabase gen types typescript --project-id <ID> > src/types/database.ts
@@ -51,6 +51,14 @@ export type Database = {
       get_alert: {
         Args: {
           p_alert_id: string;
+        };
+        Returns: Json;
+      };
+      // 0002_count_active_neighbors.sql
+      count_active_neighbors: {
+        Args: {
+          p_lat: number;
+          p_lng: number;
         };
         Returns: Json;
       };

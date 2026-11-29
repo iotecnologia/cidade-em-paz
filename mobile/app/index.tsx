@@ -1,131 +1,237 @@
-import { Link, Stack } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Camera,
+  type CameraRef,
+  type InitialViewState,
+  type LngLat,
+  type LngLatBounds,
+  Map as MapLibreMap,
+  type MapRef,
+  NativeUserLocation,
+  type ViewStateChangeEvent,
+} from '@maplibre/maplibre-react-native';
+import { Stack } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Linking,
+  type NativeSyntheticEvent,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DebugPanel } from '@/components/DebugPanel';
+import { HeatmapLayer } from '@/components/map/HeatmapLayer';
+import { NeighborsCard } from '@/components/map/NeighborsCard';
+import {
+  FALLBACK_CENTER,
+  FALLBACK_ZOOM,
+  INITIAL_ZOOM,
+  MAP_STYLE_URL,
+} from '@/constants/map';
 import { colors } from '@/constants/theme';
-import { createReport, type CreateReportResult } from '@/services/reports';
+import { useForegroundLocation } from '@/hooks/useForegroundLocation';
+import { useHeatmapPolling, type Viewport } from '@/hooks/useHeatmapPolling';
 
-// Coordenada FIXA do centro de Campinas, só para o botão de DEBUG (não é GPS real).
-const DEBUG_COORDINATE = { lat: -22.9056, lng: -47.0608 };
-
-type DebugOutput =
-  | { kind: 'success'; result: CreateReportResult }
-  | { kind: 'error'; code: string; message: string };
-
-// Tela inicial (rota "/"). Placeholder do Mapa — o mapa de verdade entra no Passo 3.
-export default function MapScreen() {
-  return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: 'Mapa' }} />
-
-      <Text style={styles.title}>Mapa</Text>
-      <Text style={styles.muted}>O mapa de calor da região chega no Passo 3.</Text>
-
-      <Link href={{ pathname: '/alerta/[id]', params: { id: 'exemplo' } }} asChild>
-        <Pressable style={styles.secondaryButton}>
-          <Text style={styles.secondaryButtonText}>Abrir Dossiê de exemplo</Text>
-        </Pressable>
-      </Link>
-
-      {__DEV__ ? <DebugCreateReport /> : null}
-    </ScrollView>
-  );
+/** Converte o formato do MapLibre ([oeste, sul, leste, norte] e [lng, lat]) no nosso. */
+function toViewport(bounds: LngLatBounds, center: LngLat): Viewport {
+  const [west, south, east, north] = bounds;
+  return {
+    bounds: { minLat: south, minLng: west, maxLat: north, maxLng: east },
+    center: { lat: center[1], lng: center[0] },
+  };
 }
 
-// Bloco de DEBUG: só existe em builds de desenvolvimento (__DEV__ é false em produção).
-function DebugCreateReport() {
-  const [loading, setLoading] = useState(false);
-  const [output, setOutput] = useState<DebugOutput | null>(null);
+// Tela 1 (rota "/"): mapa escuro com a mancha de calor e o card de vizinhos.
+export default function MapScreen() {
+  const insets = useSafeAreaInsets();
+  const { state: location, refresh: refreshLocation } = useForegroundLocation();
+  const mapRef = useRef<MapRef>(null);
+  const cameraRef = useRef<CameraRef>(null);
+  const [viewport, setViewport] = useState<Viewport | null>(null);
+  const [mapLoaded, setMapLoaded] = useState(false);
+  const polling = useHeatmapPolling(viewport);
 
-  async function handlePress() {
-    setLoading(true);
-    setOutput(null);
-    const { data, error } = await createReport({
-      ...DEBUG_COORDINATE,
-      category: 'baile_festa',
-      annoyance: 'alto',
+  // Posição de abertura da câmera: calculada uma vez só (o Camera só lê no início).
+  const startRef = useRef<InitialViewState | null>(null);
+  // true quando a pessoa arrasta/dá zoom com o dedo: a partir daí não movemos a câmera sozinhos.
+  const userMovedRef = useRef(false);
+  // true depois que a câmera foi (ou desistiu de ir) até a posição precisa.
+  const didInitialFlyRef = useRef(false);
+
+  // Fim de cada movimento do mapa (arrastar, zoom, recentralizar).
+  const handleRegionDidChange = useCallback(
+    (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
+      const { bounds, center, userInteraction } = event.nativeEvent;
+      if (userInteraction) userMovedRef.current = true;
+      setViewport(toViewport(bounds, center));
+    },
+    [],
+  );
+
+  // Durante o movimento: marca cedo que foi o dedo, antes de o GPS preciso chegar.
+  const handleRegionIsChanging = useCallback(
+    (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
+      if (event.nativeEvent.userInteraction) userMovedRef.current = true;
+    },
+    [],
+  );
+
+  // Vai até a posição PRECISA uma única vez, assim que ela chega e o mapa está pronto.
+  // Se a pessoa já mexeu no mapa, não briga com ela.
+  useEffect(() => {
+    if (didInitialFlyRef.current || !mapLoaded) return;
+    if (location.status !== 'granted' || location.source !== 'precise' || !location.coords) return;
+    didInitialFlyRef.current = true;
+    if (userMovedRef.current) return;
+    cameraRef.current?.flyTo({
+      center: [location.coords.lng, location.coords.lat],
+      zoom: INITIAL_ZOOM,
+      duration: 800,
     });
-    setOutput(
-      error
-        ? { kind: 'error', code: error.code, message: error.message }
-        : { kind: 'success', result: data },
-    );
-    setLoading(false);
+  }, [location, mapLoaded]);
+
+  // Primeira leitura da área visível, caso o evento acima não dispare ao abrir.
+  const handleMapLoaded = useCallback(async () => {
+    setMapLoaded(true);
+    const map = mapRef.current;
+    if (!map) return;
+    try {
+      const [bounds, center] = await Promise.all([map.getBounds(), map.getCenter()]);
+      setViewport((current) => current ?? toViewport(bounds, center));
+    } catch {
+      // Sem problema: o onRegionDidChange preenche no próximo movimento.
+    }
+  }, []);
+
+  async function handleRecenter() {
+    if (location.status === 'denied') {
+      void Linking.openSettings();
+      return;
+    }
+    const coords = await refreshLocation();
+    if (!coords) return;
+    cameraRef.current?.flyTo({ center: [coords.lng, coords.lat], zoom: INITIAL_ZOOM, duration: 800 });
   }
 
+  if (location.status === 'loading') {
+    return (
+      <View style={styles.center}>
+        <Stack.Screen options={{ headerShown: false }} />
+        <ActivityIndicator size="large" color={colors.accent} />
+        <Text style={styles.muted}>Buscando sua localização…</Text>
+      </View>
+    );
+  }
+
+  // GPS só aqui, em memória, para posicionar a câmera ao abrir. A posição aproximada
+  // (última conhecida) serve de ponto de partida; a precisa chega depois pelo flyTo acima.
+  const coords = location.status === 'granted' ? location.coords : null;
+  const searching = location.status === 'granted' && location.searching;
+  if (!startRef.current) {
+    startRef.current = coords
+      ? { center: [coords.lng, coords.lat] as LngLat, zoom: INITIAL_ZOOM }
+      : { center: [FALLBACK_CENTER.lng, FALLBACK_CENTER.lat] as LngLat, zoom: FALLBACK_ZOOM };
+  }
+
+  let bannerText: string | null = null;
+  if (location.status === 'denied') bannerText = 'Ative a localização para ver sua região.';
+  else if (!coords && searching) bannerText = 'Buscando sua localização…';
+  else if (!coords) bannerText = 'Não foi possível obter sua localização. Mostrando Campinas.';
+
   return (
-    <View style={styles.debugBox}>
-      <Text style={styles.debugTitle}>DEBUG · create_report (Campinas)</Text>
-      <Pressable
-        style={[styles.debugButton, loading && styles.disabled]}
-        onPress={() => void handlePress()}
-        disabled={loading}
+    <View style={styles.screen}>
+      <Stack.Screen options={{ headerShown: false }} />
+
+      <MapLibreMap
+        ref={mapRef}
+        style={styles.map}
+        mapStyle={MAP_STYLE_URL}
+        logo={false}
+        compass={false}
+        // Atribuição ao OpenStreetMap/OpenFreeMap é obrigatória pela licença.
+        attribution
+        attributionPosition={{ top: insets.top + 8, left: 8 }}
+        onRegionIsChanging={handleRegionIsChanging}
+        onRegionDidChange={handleRegionDidChange}
+        onDidFinishLoadingMap={() => void handleMapLoaded()}
       >
-        {loading ? (
-          <ActivityIndicator color={colors.background} />
-        ) : (
-          <Text style={styles.debugButtonText}>Enviar relato de teste</Text>
-        )}
-      </Pressable>
+        <Camera ref={cameraRef} initialViewState={startRef.current} />
+        {location.status === 'granted' ? <NativeUserLocation /> : null}
+        <HeatmapLayer cells={polling.cells} />
+      </MapLibreMap>
 
-      {output?.kind === 'success' ? (
-        <>
-          <Text style={styles.mono}>{JSON.stringify(output.result, null, 2)}</Text>
-          {output.result.alert_id ? (
-            <Link
-              href={{ pathname: '/alerta/[id]', params: { id: output.result.alert_id } }}
-              style={styles.link}
-            >
-              Abrir Dossiê deste alerta
-            </Link>
-          ) : null}
-        </>
-      ) : null}
+      {/* Topo: avisos e DEBUG */}
+      <View style={[styles.top, { top: insets.top + 8 }]} pointerEvents="box-none">
+        {__DEV__ ? <DebugPanel onReported={polling.refresh} /> : null}
+        {bannerText ? (
+          <View style={styles.banner}>
+            <Text style={styles.bannerText}>{bannerText}</Text>
+          </View>
+        ) : null}
+      </View>
 
-      {output?.kind === 'error' ? (
-        <>
-          <Text style={styles.errorText}>{output.message}</Text>
-          <Text style={styles.mono}>código: {output.code}</Text>
-        </>
-      ) : null}
+      {/* Rodapé: recentralizar + card */}
+      <View style={[styles.bottom, { bottom: insets.bottom + 16 }]} pointerEvents="box-none">
+        <Pressable
+          style={styles.recenter}
+          onPress={() => void handleRecenter()}
+          accessibilityLabel={
+            location.status === 'denied' ? 'Abrir configurações de localização' : 'Centralizar na minha localização'
+          }
+        >
+          {location.status === 'denied' ? (
+            <Text style={styles.recenterLabel}>Ativar localização</Text>
+          ) : (
+            <Text style={styles.recenterIcon}>◎</Text>
+          )}
+        </Pressable>
+        <NeighborsCard
+          neighbors={polling.neighbors}
+          loading={polling.loading}
+          tooLarge={polling.tooLarge}
+          error={polling.error}
+        />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: 24, gap: 16 },
-  title: { color: colors.text, fontSize: 24, fontWeight: '700' },
+  map: { flex: 1 },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    backgroundColor: colors.background,
+  },
   muted: { color: colors.textMuted, fontSize: 15 },
-  secondaryButton: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+  top: { position: 'absolute', left: 16, right: 16, gap: 8 },
+  banner: {
+    padding: 12,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: colors.border,
-  },
-  secondaryButtonText: { color: colors.text, fontSize: 15 },
-  debugBox: {
-    marginTop: 16,
-    padding: 16,
-    gap: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.accent,
     backgroundColor: colors.surface,
   },
-  debugTitle: { color: colors.accent, fontSize: 13, fontWeight: '700' },
-  debugButton: {
+  bannerText: { color: colors.text, fontSize: 14 },
+  bottom: { position: 'absolute', left: 16, right: 16, gap: 12 },
+  recenter: {
+    alignSelf: 'flex-end',
+    minWidth: 48,
+    height: 48,
+    paddingHorizontal: 14,
     alignItems: 'center',
-    paddingVertical: 12,
-    borderRadius: 10,
-    backgroundColor: colors.accent,
+    justifyContent: 'center',
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
-  debugButtonText: { color: colors.background, fontSize: 16, fontWeight: '600' },
-  disabled: { opacity: 0.6 },
-  mono: { color: colors.text, fontFamily: 'monospace', fontSize: 13 },
-  errorText: { color: colors.danger, fontSize: 15 },
-  link: { color: colors.accent, fontSize: 15, textDecorationLine: 'underline' },
+  recenterIcon: { color: colors.text, fontSize: 20 },
+  recenterLabel: { color: colors.text, fontSize: 14, fontWeight: '600' },
 });

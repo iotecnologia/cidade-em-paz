@@ -14,7 +14,8 @@
 ├── CLAUDE.md
 ├── README.md
 ├── supabase/
-│   └── migrations/        0001_init.sql, 0002_..., (nunca editar as antigas)
+│   ├── migrations/        0001_init.sql, 0002_..., (nunca editar as antigas)
+│   └── scripts/           simulação de vizinhos e limpeza (SQL Editor, só antes do lançamento)
 ├── mobile/                app Expo (React Native)
 └── web/                   Next.js — página pública /alerta/[id] (Passo 5)
 ```
@@ -44,6 +45,7 @@
 10. **Realtime Somente no Dossiê, via Broadcast:** Realtime só na tela de um Dossiê ativo (`/alerta/[id]`) e **apenas via Broadcast** (canal `alert:<id>`, disparado pelo backend). **NÃO usar `postgres_changes`**: com o RLS fechado ele não entrega eventos. Isso exige uma migração nova (Passo 5).
 11. **Contagem de Moradores Únicos:** Quórum crítico (6+) e contadores do dossiê usam sempre usuários distintos (`DISTINCT user_id`), nunca relatos brutos.
 12. **Categorias no Dossiê:** Um morador pode reportar categorias diferentes na mesma noite, então **nunca exibir categorias como porcentagem de um total** — só contagem absoluta por categoria.
+13. **k-Anonimato (mínimo 3):** Uma região só fica visível para terceiros com **pelo menos 3 moradores distintos** num raio de 150 m nas últimas 3 h (`users_150m >= 3`). Abaixo disso, o autor vê só a própria mancha, **mascarada como "só você"** (`users_in_cell = 1`, `users_150m = 1`, `level = 'amarelo'`), e quem não reportou vê `0`. Vale para `get_active_heatmap`, `count_active_neighbors` e o `users_nearby` do `create_report` — nenhuma resposta pode revelar se há 1 ou 2 outros moradores. O mínimo fica em `public.k_anonymity_min()` (migração `0003`); para mudar, criar migração nova. O app só repete o número no texto do card (`K_ANONYMITY_MIN`).
 
 ---
 
@@ -59,10 +61,16 @@
 
 ---
 
-## 6. Checklist de Progresso do Projeto
+## 6. Pendências antes do lançamento
+- [ ] Avaliar o mapa seguindo o tema do celular (claro/escuro) em vez de sempre Dark Mode.
+- [ ] **Scripts de `supabase/scripts/` (simulação) só podem rodar antes do lançamento.** Depois do lançamento, só num projeto Supabase separado de desenvolvimento — **nunca em produção**. Antes de lançar, rodar `limpar_simulacao.sql` e conferir que não sobrou usuário com `raw_app_meta_data.simulacao = true`.
+
+---
+
+## 7. Checklist de Progresso do Projeto
 - [x] **Passo 1:** Banco PostgreSQL + PostGIS, tabelas, RLS e RPCs (`supabase/migrations/0001_init.sql`). — Rodado no Supabase real e validado.
 - [x] **Passo 2:** Projeto Expo em `/mobile` (TypeScript + `expo-router`), libs nativas instaladas (`@maplibre/maplibre-react-native`, `expo-location`, `expo-audio`), `eas.json`, cliente Supabase, login anônimo automático, serviços tipados das 3 RPCs e botão de DEBUG testando `create_report` e `RATE_LIMIT_AREA`. — Validado no Android com o development build do EAS (sessão anônima criada, `create_report` gravou e o 2º toque retornou `RATE_LIMIT_AREA`).
-- [ ] **Passo 3:** Tela 1 — Mapa Dark Mode com MapLibre, camada Heatmap via polling de 45 s e card "X vizinhos reportando nesta região agora" (raio de 150 m; contagem por bairro só quando a tabela `neighborhoods` for carregada via migração nova).
+- [x] **Passo 3:** Tela 1 — Mapa Dark Mode com MapLibre, camada Heatmap via polling de 45 s e card "X vizinhos reportando nesta região agora" (raio de 150 m; contagem por bairro só quando a tabela `neighborhoods` for carregada via migração nova). — Migrações `0002` (`count_active_neighbors`, moradores distintos) e `0003` (k-anonimato, mínimo 3) rodadas no Supabase real. Validado no Android: flyTo único para a posição precisa; com 2 moradores o terceiro não vê nada e `users_nearby` vem mascarado; com 3 aparece laranja e "Você e mais 2 vizinhos"; com 6 fica crítico e o alerta é criado. Scripts de simulação e limpeza validados. Decisão: amarelo só aparece para o autor sozinho (terceiros veem a partir de laranja).
 - [ ] **Passo 4:** Tela 2 — Bottom Sheet de registro em 2 toques (categoria, termômetro de incômodo, medição qualitativa opcional via `expo-audio`).
 - [ ] **Passo 5:** Tela 3 — Dossiê no app (script para ligar 153/190 + compartilhamento), migração de Broadcast do dossiê, página pública Next.js (`/web/app/alerta/[id]`) e ativação do Turnstile.
 - [ ] **Passo 6:** Build de produção (EAS), teste fechado obrigatório na Google Play Store e lançamento hiperlocal.
