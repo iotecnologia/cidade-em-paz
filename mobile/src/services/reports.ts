@@ -117,17 +117,25 @@ export type AlertDetails = {
   created_at: string;
   last_report_at: string;
   is_active: boolean;
+  /** Sempre >= 6: o alerta só nasce com o quórum. */
   peak_users: number;
-  users_45min: number;
+  /** Moradores distintos nos últimos 45 min; null abaixo do k-anonimato (0004). */
+  users_45min: number | null;
   /**
    * Moradores únicos por categoria. A soma pode passar do total de moradores:
-   * exibir só contagem absoluta, NUNCA porcentagem.
+   * exibir só contagem absoluta, NUNCA porcentagem. Categorias abaixo do
+   * k-anonimato não vêm na resposta (0004).
    */
   categories: Partial<Record<ReportCategory, number>>;
 };
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** Devolve null em `data` quando o id não corresponde a nenhum alerta. */
 export async function getAlert(id: string): Promise<ServiceResult<AlertDetails | null>> {
+  // Id fora do formato UUID nunca existe: evita o erro de tipo do Postgres.
+  if (!UUID_PATTERN.test(id)) return { data: null, error: null };
+
   const { data, error, status } = await supabase.rpc('get_alert', { p_alert_id: id });
   if (error) return { data: null, error: toAppError(error, status) };
   return { data: (data ?? null) as AlertDetails | null, error: null };

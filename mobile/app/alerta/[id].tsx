@@ -1,28 +1,324 @@
 import { Link, Stack, useLocalSearchParams } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
+import { CallPoliceSection } from '@/components/emergency/CallPoliceSection';
+import { findOption, REPORT_CATEGORIES } from '@/constants/categories';
+import type { AppError } from '@/constants/errors';
+import { buildCallScript, type Confirmation, confirmationPhrase } from '@/constants/legal';
+import { K_ANONYMITY_MIN } from '@/constants/map';
+import { alertPublicUrl } from '@/constants/site';
 import { colors } from '@/constants/theme';
+import { type AlertDetails, getAlert } from '@/services/reports';
+import type { ReportCategory } from '@/types/database';
 
-// Rota "/alerta/<id>". Placeholder do Dossiê — o conteúdo real entra no Passo 5.
+type LoadMode = 'initial' | 'button' | 'pull';
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function formatDay(date: Date): string {
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}`;
+}
+
+/** "às 22:10" hoje; "em 28/11 às 22:10" em outro dia. Formato manual: não depende do Intl. */
+function formatMoment(iso: string): string {
+  const date = new Date(iso);
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return date.toDateString() === new Date().toDateString()
+    ? `às ${time}`
+    : `em ${formatDay(date)} às ${time}`;
+}
+
+/**
+ * Número de moradores para o script e o compartilhamento, sempre com a janela certa:
+ * últimos 45 min quando há pelo menos K; senão o pico do alerta ("últimas horas");
+ * alerta encerrado cita o dia.
+ */
+function alertConfirmation(alert: AlertDetails): Confirmation {
+  if (!alert.is_active) {
+    return { kind: 'past', users: alert.peak_users, day: formatDay(new Date(alert.last_report_at)) };
+  }
+  if (alert.users_45min !== null && alert.users_45min >= K_ANONYMITY_MIN) {
+    return { kind: 'recent', users: alert.users_45min };
+  }
+  return { kind: 'hours', users: alert.peak_users };
+}
+
+/** Categorias em contagem absoluta, da maior para a menor (regra 12: nunca porcentagem). */
+function sortedCategories(alert: AlertDetails): { category: ReportCategory; total: number }[] {
+  return (Object.entries(alert.categories) as [ReportCategory, number][])
+    .map(([category, total]) => ({ category, total }))
+    .sort((a, b) => b.total - a.total);
+}
+
+// Rota "/alerta/<id>": Dossiê da região afetada. Carrega ao abrir e quando a pessoa
+// pede (botão ou puxar para baixo). Sem polling nem Realtime — o Broadcast entra na 5b.
 export default function AlertScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const [alert, setAlert] = useState<AlertDetails | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const [error, setError] = useState<AppError | null>(null);
+  const [loading, setLoading] = useState<LoadMode | null>('initial');
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const requestIdRef = useRef(0);
+
+  const load = useCallback(
+    async (mode: LoadMode) => {
+      const requestId = ++requestIdRef.current;
+      setLoading(mode);
+      const result = await getAlert(String(id ?? ''));
+      if (requestId !== requestIdRef.current) return;
+
+      setLoading(null);
+      if (result.error) {
+        // Mantém os dados anteriores na tela e só avisa do erro.
+        setError(result.error);
+        return;
+      }
+      setError(null);
+      setNotFound(result.data === null);
+      setAlert(result.data);
+      setUpdatedAt(new Date());
+    },
+    [id],
+  );
+
+  useEffect(() => {
+    void load('initial');
+  }, [load]);
+
+  async function handleShare(current: AlertDetails) {
+    const where = current.neighborhood ? `no bairro ${current.neighborhood}` : 'numa região';
+    const url = alertPublicUrl(current.id);
+    const message = [
+      `Perturbação do sossego ${where}: a ocorrência ${confirmationPhrase(alertConfirmation(current))} no app Cidade em Paz.`,
+      url,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    try {
+      await Share.share({ message });
+    } catch {
+      // A pessoa fechou a janela de compartilhar ou o sistema recusou: nada a fazer.
+    }
+  }
+
+  const header = <Stack.Screen options={{ title: 'Dossiê' }} />;
+
+  if (loading === 'initial' && !alert) {
+    return (
+      <View style={styles.center}>
+        {header}
+        <ActivityIndicator size="large" color={colors.accent} />
+        <Text style={styles.muted}>Carregando o Dossiê…</Text>
+      </View>
+    );
+  }
+
+  if (!alert) {
+    return (
+      <View style={styles.center}>
+        {header}
+        <Text style={styles.title}>{notFound ? 'Dossiê não encontrado' : 'Não foi possível carregar'}</Text>
+        <Text style={styles.muted}>
+          {notFound ? 'Este alerta não existe ou o link está incompleto.' : error?.message}
+        </Text>
+        {!notFound ? <PrimaryButton label="Tentar de novo" onPress={() => void load('button')} /> : null}
+        <Link href="/" style={styles.link}>
+          Voltar ao mapa
+        </Link>
+      </View>
+    );
+  }
+
+  const categories = sortedCategories(alert);
+  const script = buildCallScript({
+    neighborhood: alert.neighborhood,
+    confirmation: alertConfirmation(alert),
+  });
 
   return (
-    <View style={styles.container}>
-      <Stack.Screen options={{ title: 'Dossiê' }} />
-      <Text style={styles.title}>Dossiê</Text>
-      <Text style={styles.muted}>Alerta: {id}</Text>
-      <Text style={styles.muted}>Os dados da região afetada chegam no Passo 5.</Text>
-      <Link href="/" style={styles.link}>
-        Voltar ao Mapa
-      </Link>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      refreshControl={
+        <RefreshControl
+          refreshing={loading === 'pull'}
+          onRefresh={() => void load('pull')}
+          tintColor={colors.accent}
+          colors={[colors.accent]}
+          progressBackgroundColor={colors.surface}
+        />
+      }
+    >
+      {header}
+
+      <View style={styles.card}>
+        <View style={[styles.badge, alert.is_active ? styles.badgeActive : styles.badgeEnded]}>
+          <Text style={styles.badgeText}>{alert.is_active ? '● Ativo agora' : 'Encerrado'}</Text>
+        </View>
+        <Text style={styles.title}>{alert.neighborhood ?? 'Região afetada'}</Text>
+        <Text style={styles.muted}>
+          Começou {formatMoment(alert.created_at)} · último relato {formatMoment(alert.last_report_at)}
+        </Text>
+        {!alert.is_active ? (
+          <Text style={styles.muted}>Sem relatos novos há mais de 3 horas.</Text>
+        ) : null}
+      </View>
+
+      <View style={styles.stats}>
+        <Stat
+          value={alert.users_45min !== null ? String(alert.users_45min) : `Menos de ${K_ANONYMITY_MIN}`}
+          label="moradores nos últimos 45 min"
+        />
+        <Stat value={String(alert.peak_users)} label="moradores no pico do alerta" />
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>Fontes do barulho</Text>
+        {categories.length > 0 ? (
+          categories.map(({ category, total }) => {
+            const option = findOption(REPORT_CATEGORIES, category);
+            return (
+              <View key={category} style={styles.categoryRow}>
+                <Text style={styles.text}>
+                  {option?.emoji} {option?.label ?? category}
+                </Text>
+                <Text style={styles.strong}>
+                  {total} {total === 1 ? 'morador' : 'moradores'}
+                </Text>
+              </View>
+            );
+          })
+        ) : (
+          <Text style={styles.muted}>
+            Nenhuma fonte foi indicada por {K_ANONYMITY_MIN} ou mais moradores ainda.
+          </Text>
+        )}
+        <Text style={styles.caption}>
+          Cada morador pode indicar mais de uma fonte. Fontes indicadas por menos de{' '}
+          {K_ANONYMITY_MIN} moradores não aparecem, para proteger quem relatou.
+        </Text>
+      </View>
+
+      <CallPoliceSection script={script} />
+
+      <PrimaryButton label="Compartilhar" onPress={() => void handleShare(alert)} />
+
+      <Pressable
+        style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
+        onPress={() => void load('button')}
+        disabled={loading !== null}
+        accessibilityRole="button"
+      >
+        {loading === 'button' ? (
+          <ActivityIndicator color={colors.text} />
+        ) : (
+          <Text style={styles.secondaryLabel}>Atualizar</Text>
+        )}
+      </Pressable>
+      {error ? <Text style={styles.error}>Sem atualização agora. {error.message}</Text> : null}
+      {updatedAt ? (
+        <Text style={styles.caption}>
+          Atualizado às {pad(updatedAt.getHours())}:{pad(updatedAt.getMinutes())}
+        </Text>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.caption}>{label}</Text>
     </View>
   );
 }
 
+function PrimaryButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
+      onPress={onPress}
+      accessibilityRole="button"
+    >
+      <Text style={styles.primaryLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24, gap: 12, backgroundColor: colors.background },
-  title: { color: colors.text, fontSize: 24, fontWeight: '700' },
-  muted: { color: colors.textMuted, fontSize: 15 },
+  screen: { flex: 1, backgroundColor: colors.background },
+  content: { gap: 12, padding: 16, paddingBottom: 32 },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    padding: 24,
+    backgroundColor: colors.background,
+  },
+  card: {
+    gap: 8,
+    padding: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  badge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  badgeActive: { backgroundColor: colors.danger },
+  badgeEnded: { backgroundColor: colors.border },
+  badgeText: { color: colors.text, fontSize: 12, fontWeight: '700' },
+  title: { color: colors.text, fontSize: 22, fontWeight: '700', textAlign: 'left' },
+  sectionTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  text: { color: colors.text, fontSize: 15 },
+  strong: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  muted: { color: colors.textMuted, fontSize: 14 },
+  caption: { color: colors.textMuted, fontSize: 12 },
+  error: { color: colors.danger, fontSize: 13 },
   link: { color: colors.accent, fontSize: 15, textDecorationLine: 'underline', marginTop: 8 },
+  stats: { flexDirection: 'row', gap: 12 },
+  stat: {
+    flex: 1,
+    gap: 4,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  statValue: { color: colors.text, fontSize: 24, fontWeight: '800' },
+  categoryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  primary: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 52,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    backgroundColor: colors.accent,
+  },
+  primaryLabel: { color: colors.background, fontSize: 16, fontWeight: '700' },
+  secondary: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  secondaryLabel: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  pressed: { opacity: 0.7 },
 });
