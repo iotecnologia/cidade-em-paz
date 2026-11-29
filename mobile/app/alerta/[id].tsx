@@ -43,15 +43,15 @@ function formatMoment(iso: string): string {
 
 /**
  * Número de moradores para o script e o compartilhamento, sempre com a janela certa:
- * últimos 45 min quando há pelo menos K; senão o pico do alerta ("últimas horas");
+ * última hora quando há pelo menos K; senão o pico do alerta ("últimas horas");
  * alerta encerrado cita o dia.
  */
 function alertConfirmation(alert: AlertDetails): Confirmation {
   if (!alert.is_active) {
     return { kind: 'past', users: alert.peak_users, day: formatDay(new Date(alert.last_report_at)) };
   }
-  if (alert.users_45min !== null && alert.users_45min >= K_ANONYMITY_MIN) {
-    return { kind: 'recent', users: alert.users_45min };
+  if (alert.users_last_hour !== null && alert.users_last_hour >= K_ANONYMITY_MIN) {
+    return { kind: 'recent', users: alert.users_last_hour };
   }
   return { kind: 'hours', users: alert.peak_users };
 }
@@ -184,8 +184,8 @@ export default function AlertScreen() {
 
       {/* Regra 15: número só quando soma (>= K); nunca "poucos" nem "nenhum". */}
       <View style={styles.stats}>
-        {alert.users_45min !== null ? (
-          <Stat value={String(alert.users_45min)} label="moradores nos últimos 45 min" />
+        {alert.users_last_hour !== null ? (
+          <Stat value={String(alert.users_last_hour)} label="moradores na última hora" />
         ) : alert.is_active ? (
           <Stat value="Ativo agora" label="alerta em andamento na região" />
         ) : null}

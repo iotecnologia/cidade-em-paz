@@ -35,7 +35,7 @@ const SCRIPT_SOURCE: Record<ReportCategory, string> = {
 
 /**
  * Quantos moradores confirmaram, sempre com a janela de tempo do número:
- * - `recent`: moradores distintos nos últimos 45 min (users_45min, só quando >= K);
+ * - `recent`: moradores distintos na última hora (users_last_hour, só quando >= K);
  * - `hours`: moradores distintos nas últimas horas (peak_users do alerta ativo, ou
  *   users_nearby do create_report, que conta as últimas 3 h);
  * - `past`: alerta encerrado — cita o dia em que foi registrado.
@@ -62,7 +62,7 @@ function moradores(users: number): string {
 export function confirmationPhrase(confirmation: Confirmation): string {
   switch (confirmation.kind) {
     case 'recent':
-      return `já foi confirmada por ${moradores(confirmation.users)} nos últimos 45 minutos`;
+      return `já foi confirmada por ${moradores(confirmation.users)} na última hora`;
     case 'hours':
       return `foi registrada por ${moradores(confirmation.users)} nas últimas horas`;
     case 'past':

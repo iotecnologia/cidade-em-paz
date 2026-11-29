@@ -162,8 +162,8 @@ export type AlertDetails = {
   is_active: boolean;
   /** Sempre >= 6: o alerta só nasce com o quórum. */
   peak_users: number;
-  /** Moradores distintos nos últimos 45 min; null abaixo do k-anonimato (0004). */
-  users_45min: number | null;
+  /** Moradores distintos na última hora (0006); null abaixo do k-anonimato (0004). */
+  users_last_hour: number | null;
   /**
    * Moradores únicos por categoria. A soma pode passar do total de moradores:
    * exibir só contagem absoluta, NUNCA porcentagem. Categorias abaixo do
