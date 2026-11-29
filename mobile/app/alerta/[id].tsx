@@ -18,11 +18,13 @@ import type { AppError } from '@/constants/errors';
 import { buildCallScript, type Confirmation, confirmationPhrase } from '@/constants/legal';
 import { K_ANONYMITY_MIN } from '@/constants/map';
 import { alertPublicUrl } from '@/constants/site';
+import { useAlertBroadcast } from '@/hooks/useAlertBroadcast';
 import { colors } from '@/constants/theme';
 import { type AlertDetails, getAlert } from '@/services/reports';
 import type { ReportCategory } from '@/types/database';
 
-type LoadMode = 'initial' | 'button' | 'pull';
+/** 'live' = recarga disparada pelo Broadcast: silenciosa, sem spinner. */
+type LoadMode = 'initial' | 'button' | 'pull' | 'live';
 
 function pad(value: number): string {
   return String(value).padStart(2, '0');
@@ -63,8 +65,8 @@ function sortedCategories(alert: AlertDetails): { category: ReportCategory; tota
     .sort((a, b) => b.total - a.total);
 }
 
-// Rota "/alerta/<id>": Dossiê da região afetada. Carrega ao abrir e quando a pessoa
-// pede (botão ou puxar para baixo). Sem polling nem Realtime — o Broadcast entra na 5b.
+// Rota "/alerta/<id>": Dossiê da região afetada. Carrega ao abrir, quando a pessoa
+// pede (botão ou puxar para baixo) e ao vivo via Broadcast enquanto o alerta está ativo.
 export default function AlertScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
@@ -78,7 +80,7 @@ export default function AlertScreen() {
   const load = useCallback(
     async (mode: LoadMode) => {
       const requestId = ++requestIdRef.current;
-      setLoading(mode);
+      if (mode !== 'live') setLoading(mode);
       const result = await getAlert(String(id ?? ''));
       if (requestId !== requestIdRef.current) return;
 
@@ -99,6 +101,13 @@ export default function AlertScreen() {
   useEffect(() => {
     void load('initial');
   }, [load]);
+
+  // Regra 10: ao vivo só com o alerta ativo; o evento só avisa, os dados vêm do get_alert.
+  const live = useAlertBroadcast(
+    alert?.id ?? null,
+    alert?.is_active ?? false,
+    useCallback(() => void load('live'), [load]),
+  );
 
   async function handleShare(current: AlertDetails) {
     const where = current.neighborhood ? `no bairro ${current.neighborhood}` : 'numa região';
@@ -168,8 +177,15 @@ export default function AlertScreen() {
       {header}
 
       <View style={styles.card}>
-        <View style={[styles.badge, alert.is_active ? styles.badgeActive : styles.badgeEnded]}>
-          <Text style={styles.badgeText}>{alert.is_active ? '● Ativo agora' : 'Encerrado'}</Text>
+        <View style={styles.badges}>
+          <View style={[styles.badge, alert.is_active ? styles.badgeActive : styles.badgeEnded]}>
+            <Text style={styles.badgeText}>{alert.is_active ? '● Ativo agora' : 'Encerrado'}</Text>
+          </View>
+          {live === 'live' ? (
+            <View style={[styles.badge, styles.badgeLive]}>
+              <Text style={styles.badgeLiveText}>● Ao vivo</Text>
+            </View>
+          ) : null}
         </View>
         <Text style={styles.title}>{alert.neighborhood ?? 'Região afetada'}</Text>
         <Text style={styles.muted}>
@@ -282,7 +298,10 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   badge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  badgeLive: { borderWidth: 1, borderColor: colors.accent },
+  badgeLiveText: { color: colors.accent, fontSize: 12, fontWeight: '700' },
   badgeActive: { backgroundColor: colors.danger },
   badgeEnded: { backgroundColor: colors.border },
   badgeText: { color: colors.text, fontSize: 12, fontWeight: '700' },
