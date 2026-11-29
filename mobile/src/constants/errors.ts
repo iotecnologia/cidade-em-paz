@@ -16,8 +16,9 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   NOT_AUTHENTICATED: 'Sua sessão expirou. Feche e abra o app de novo.',
   INVALID_LOCATION: 'Não foi possível usar sua localização. Ative o GPS e tente de novo.',
   RATE_LIMIT_AREA:
-    'Você já registrou um relato nesta região na última hora. Aguarde um pouco para registrar de novo.',
-  RATE_LIMIT_NIGHT: 'Você atingiu o limite de 5 relatos em 12 horas. Tente novamente mais tarde.',
+    'Seu relato desta região já está valendo — ele fica ativo no mapa por 3 horas. Você poderá registrar de novo aqui em até 1 hora.',
+  RATE_LIMIT_NIGHT:
+    'Você chegou ao limite de 5 relatos em 12 horas, que protege o mapa contra abuso. Os relatos que você já fez continuam valendo.',
   BBOX_TOO_LARGE: 'A área do mapa está grande demais. Aproxime o mapa para ver os relatos.',
   NETWORK: 'Sem conexão com o servidor. Verifique sua internet e tente de novo.',
   UNKNOWN: 'Algo deu errado. Tente novamente em instantes.',
