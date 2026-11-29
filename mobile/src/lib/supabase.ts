@@ -6,6 +6,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
+import type { Database } from '@/types/database';
+
 // Variáveis EXPO_PUBLIC_* são embutidas no bundle no momento do build.
 // Use aqui SOMENTE a chave publishable/anon — nunca a service_role.
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -18,7 +20,7 @@ if (!supabaseUrl || !supabasePublishableKey) {
   );
 }
 
-export const supabase = createClient(supabaseUrl, supabasePublishableKey, {
+export const supabase = createClient<Database>(supabaseUrl, supabasePublishableKey, {
   auth: {
     // No celular a sessão (tokens) fica no AsyncStorage para sobreviver ao fechamento do app.
     ...(Platform.OS !== 'web' ? { storage: AsyncStorage } : {}),

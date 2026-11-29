@@ -1,0 +1,105 @@
+// Camada de serviço: a ÚNICA porta do app para o banco. Só chama as 3 RPCs
+// (nunca tabelas direto) e devolve dados tipados ou um AppError já traduzido.
+import { type AppError, appError, toAppError } from '@/constants/errors';
+import { supabase } from '@/lib/supabase';
+import type { AnnoyanceLevel, Database, NoiseLevel, ReportCategory } from '@/types/database';
+
+export type ServiceResult<T> = { data: T; error: null } | { data: null; error: AppError };
+
+// ---------------------------------------------------------------- create_report
+
+export type CreateReportInput = {
+  // GPS real: existe só em memória até esta chamada. Não salvar nem logar.
+  lat: number;
+  lng: number;
+  category: ReportCategory;
+  annoyance: AnnoyanceLevel;
+  noiseLevel?: NoiseLevel;
+};
+
+/** Retorno de create_report (jsonb_build_object na Parte 6 do SQL). */
+export type CreateReportResult = {
+  report_id: string;
+  /** null enquanto a região ainda não tem dossiê. */
+  alert_id: string | null;
+  /** Moradores distintos ativos (3 h) num raio de 150 m. */
+  users_nearby: number;
+};
+
+export async function createReport(
+  input: CreateReportInput,
+): Promise<ServiceResult<CreateReportResult>> {
+  const { data, error, status } = await supabase.rpc('create_report', {
+    p_lat: input.lat,
+    p_lng: input.lng,
+    p_category: input.category,
+    p_annoyance: input.annoyance,
+    p_noise_level: input.noiseLevel,
+  });
+  if (error) return { data: null, error: toAppError(error, status) };
+  return { data: data as CreateReportResult, error: null };
+}
+
+// ----------------------------------------------------------- get_active_heatmap
+
+export type BoundingBox = {
+  minLat: number;
+  minLng: number;
+  maxLat: number;
+  maxLng: number;
+};
+
+export type HeatmapLevel = 'amarelo' | 'laranja' | 'critico';
+
+/** Uma célula ativa (~100 m) do mapa de calor (Parte 7 do SQL). */
+export type HeatmapCell = Omit<
+  Database['public']['Functions']['get_active_heatmap']['Returns'][number],
+  'level'
+> & { level: HeatmapLevel };
+
+/** Mesmo limite que o backend aplica: no máximo 0,5° de lado. */
+export const MAX_BBOX_DEGREES = 0.5;
+
+export async function getActiveHeatmap(bbox: BoundingBox): Promise<ServiceResult<HeatmapCell[]>> {
+  // Evita uma ida ao servidor que com certeza voltaria BBOX_TOO_LARGE.
+  if (bbox.maxLat - bbox.minLat > MAX_BBOX_DEGREES || bbox.maxLng - bbox.minLng > MAX_BBOX_DEGREES) {
+    return { data: null, error: appError('BBOX_TOO_LARGE') };
+  }
+
+  const { data, error, status } = await supabase.rpc('get_active_heatmap', {
+    p_min_lat: bbox.minLat,
+    p_min_lng: bbox.minLng,
+    p_max_lat: bbox.maxLat,
+    p_max_lng: bbox.maxLng,
+  });
+  if (error) return { data: null, error: toAppError(error, status) };
+  return { data: (data ?? []) as HeatmapCell[], error: null };
+}
+
+// -------------------------------------------------------------------- get_alert
+
+/** Dados agregados do Dossiê (Parte 8 do SQL). Sem user_id nem pontos individuais. */
+export type AlertDetails = {
+  id: string;
+  /** Nome do bairro; null enquanto a tabela de bairros estiver vazia. */
+  neighborhood: string | null;
+  lat: number;
+  lng: number;
+  created_at: string;
+  last_report_at: string;
+  is_active: boolean;
+  peak_users: number;
+  users_45min: number;
+  /**
+   * Moradores únicos por categoria. A soma pode passar do total de moradores:
+   * exibir só contagem absoluta, NUNCA porcentagem.
+   */
+  categories: Partial<Record<ReportCategory, number>>;
+};
+
+/** Devolve null em `data` quando o id não corresponde a nenhum alerta. */
+export async function getAlert(id: string): Promise<ServiceResult<AlertDetails | null>> {
+  const { data, error, status } = await supabase.rpc('get_alert', { p_alert_id: id });
+  if (error) return { data: null, error: toAppError(error, status) };
+  return { data: (data ?? null) as AlertDetails | null, error: null };
+}
