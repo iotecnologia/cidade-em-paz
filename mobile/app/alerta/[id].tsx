@@ -177,18 +177,21 @@ export default function AlertScreen() {
         ) : null}
       </View>
 
+      {/* Regra 15: número só quando soma (>= K); nunca "poucos" nem "nenhum". */}
       <View style={styles.stats}>
-        <Stat
-          value={alert.users_45min !== null ? String(alert.users_45min) : `Menos de ${K_ANONYMITY_MIN}`}
-          label="moradores nos últimos 45 min"
-        />
+        {alert.users_45min !== null ? (
+          <Stat value={String(alert.users_45min)} label="moradores nos últimos 45 min" />
+        ) : alert.is_active ? (
+          <Stat value="Ativo agora" label="alerta em andamento na região" />
+        ) : null}
         <Stat value={String(alert.peak_users)} label="moradores no pico do alerta" />
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Fontes do barulho</Text>
-        {categories.length > 0 ? (
-          categories.map(({ category, total }) => {
+      {/* Sem nenhuma fonte com K+ moradores, a seção inteira some (regra 15). */}
+      {categories.length > 0 ? (
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Fontes do barulho</Text>
+          {categories.map(({ category, total }) => {
             const option = findOption(REPORT_CATEGORIES, category);
             return (
               <View key={category} style={styles.categoryRow}>
@@ -200,17 +203,13 @@ export default function AlertScreen() {
                 </Text>
               </View>
             );
-          })
-        ) : (
-          <Text style={styles.muted}>
-            Nenhuma fonte foi indicada por {K_ANONYMITY_MIN} ou mais moradores ainda.
+          })}
+          <Text style={styles.caption}>
+            Cada morador pode indicar mais de uma fonte. Fontes indicadas por menos de{' '}
+            {K_ANONYMITY_MIN} moradores não aparecem, para proteger quem relatou.
           </Text>
-        )}
-        <Text style={styles.caption}>
-          Cada morador pode indicar mais de uma fonte. Fontes indicadas por menos de{' '}
-          {K_ANONYMITY_MIN} moradores não aparecem, para proteger quem relatou.
-        </Text>
-      </View>
+        </View>
+      ) : null}
 
       <CallPoliceSection script={script} />
 
