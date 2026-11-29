@@ -1,6 +1,7 @@
 import {
   Camera,
   type CameraRef,
+  type InitialViewState,
   type LngLat,
   type LngLatBounds,
   Map as MapLibreMap,
@@ -9,7 +10,7 @@ import {
   type ViewStateChangeEvent,
 } from '@maplibre/maplibre-react-native';
 import { Stack } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -50,19 +51,51 @@ export default function MapScreen() {
   const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
   const [viewport, setViewport] = useState<Viewport | null>(null);
+  const [mapLoaded, setMapLoaded] = useState(false);
   const polling = useHeatmapPolling(viewport);
+
+  // Posição de abertura da câmera: calculada uma vez só (o Camera só lê no início).
+  const startRef = useRef<InitialViewState | null>(null);
+  // true quando a pessoa arrasta/dá zoom com o dedo: a partir daí não movemos a câmera sozinhos.
+  const userMovedRef = useRef(false);
+  // true depois que a câmera foi (ou desistiu de ir) até a posição precisa.
+  const didInitialFlyRef = useRef(false);
 
   // Fim de cada movimento do mapa (arrastar, zoom, recentralizar).
   const handleRegionDidChange = useCallback(
     (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
-      const { bounds, center } = event.nativeEvent;
+      const { bounds, center, userInteraction } = event.nativeEvent;
+      if (userInteraction) userMovedRef.current = true;
       setViewport(toViewport(bounds, center));
     },
     [],
   );
 
+  // Durante o movimento: marca cedo que foi o dedo, antes de o GPS preciso chegar.
+  const handleRegionIsChanging = useCallback(
+    (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
+      if (event.nativeEvent.userInteraction) userMovedRef.current = true;
+    },
+    [],
+  );
+
+  // Vai até a posição PRECISA uma única vez, assim que ela chega e o mapa está pronto.
+  // Se a pessoa já mexeu no mapa, não briga com ela.
+  useEffect(() => {
+    if (didInitialFlyRef.current || !mapLoaded) return;
+    if (location.status !== 'granted' || location.source !== 'precise' || !location.coords) return;
+    didInitialFlyRef.current = true;
+    if (userMovedRef.current) return;
+    cameraRef.current?.flyTo({
+      center: [location.coords.lng, location.coords.lat],
+      zoom: INITIAL_ZOOM,
+      duration: 800,
+    });
+  }, [location, mapLoaded]);
+
   // Primeira leitura da área visível, caso o evento acima não dispare ao abrir.
   const handleMapLoaded = useCallback(async () => {
+    setMapLoaded(true);
     const map = mapRef.current;
     if (!map) return;
     try {
@@ -93,12 +126,20 @@ export default function MapScreen() {
     );
   }
 
-  // GPS real só aqui, em memória, para posicionar a câmera ao abrir.
+  // GPS só aqui, em memória, para posicionar a câmera ao abrir. A posição aproximada
+  // (última conhecida) serve de ponto de partida; a precisa chega depois pelo flyTo acima.
   const coords = location.status === 'granted' ? location.coords : null;
-  const hasCoords = coords !== null;
-  const start = coords
-    ? { center: [coords.lng, coords.lat] as LngLat, zoom: INITIAL_ZOOM }
-    : { center: [FALLBACK_CENTER.lng, FALLBACK_CENTER.lat] as LngLat, zoom: FALLBACK_ZOOM };
+  const searching = location.status === 'granted' && location.searching;
+  if (!startRef.current) {
+    startRef.current = coords
+      ? { center: [coords.lng, coords.lat] as LngLat, zoom: INITIAL_ZOOM }
+      : { center: [FALLBACK_CENTER.lng, FALLBACK_CENTER.lat] as LngLat, zoom: FALLBACK_ZOOM };
+  }
+
+  let bannerText: string | null = null;
+  if (location.status === 'denied') bannerText = 'Ative a localização para ver sua região.';
+  else if (!coords && searching) bannerText = 'Buscando sua localização…';
+  else if (!coords) bannerText = 'Não foi possível obter sua localização. Mostrando Campinas.';
 
   return (
     <View style={styles.screen}>
@@ -113,10 +154,11 @@ export default function MapScreen() {
         // Atribuição ao OpenStreetMap/OpenFreeMap é obrigatória pela licença.
         attribution
         attributionPosition={{ top: insets.top + 8, left: 8 }}
+        onRegionIsChanging={handleRegionIsChanging}
         onRegionDidChange={handleRegionDidChange}
         onDidFinishLoadingMap={() => void handleMapLoaded()}
       >
-        <Camera ref={cameraRef} initialViewState={start} />
+        <Camera ref={cameraRef} initialViewState={startRef.current} />
         {location.status === 'granted' ? <NativeUserLocation /> : null}
         <HeatmapLayer cells={polling.cells} />
       </MapLibreMap>
@@ -124,13 +166,9 @@ export default function MapScreen() {
       {/* Topo: avisos e DEBUG */}
       <View style={[styles.top, { top: insets.top + 8 }]} pointerEvents="box-none">
         {__DEV__ ? <DebugPanel onReported={polling.refresh} /> : null}
-        {!hasCoords ? (
+        {bannerText ? (
           <View style={styles.banner}>
-            <Text style={styles.bannerText}>
-              {location.status === 'denied'
-                ? 'Ative a localização para ver sua região.'
-                : 'Não foi possível obter sua localização. Mostrando Campinas.'}
-            </Text>
+            <Text style={styles.bannerText}>{bannerText}</Text>
           </View>
         ) : null}
       </View>

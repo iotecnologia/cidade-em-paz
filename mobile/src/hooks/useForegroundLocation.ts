@@ -3,45 +3,76 @@ import { useCallback, useEffect, useState } from 'react';
 
 export type Coordinate = { lat: number; lng: number };
 
+/**
+ * - 'approx': última posição conhecida do aparelho (rápida, pode estar desatualizada);
+ * - 'precise': leitura nova do GPS com precisão alta.
+ */
+export type LocationSource = 'approx' | 'precise';
+
 export type LocationState =
   | { status: 'loading' }
   | { status: 'denied' }
-  /** coords = null quando a permissão existe mas o GPS não respondeu (desligado, sem sinal). */
-  | { status: 'granted'; coords: Coordinate | null };
+  | {
+      status: 'granted';
+      /** null enquanto não há nenhuma posição (GPS desligado, sem sinal ou ainda buscando). */
+      coords: Coordinate | null;
+      source: LocationSource | null;
+      /** true enquanto a leitura precisa do GPS está em andamento. */
+      searching: boolean;
+    };
 
-const POSITION_TIMEOUT_MS = 10_000;
+const PRECISE_TIMEOUT_MS = 20_000;
+const LAST_KNOWN_MAX_AGE_MS = 5 * 60_000;
+const LAST_KNOWN_MAX_RADIUS_M = 500;
+
+function toCoordinate(position: Location.LocationObject): Coordinate {
+  return { lat: position.coords.latitude, lng: position.coords.longitude };
+}
 
 /**
- * Lê a posição atual UMA vez. Regra 6: o resultado só pode viver em memória
- * (estado do React ou variável local) — nunca em AsyncStorage, log ou analytics.
+ * Lê uma posição NOVA do GPS. Devolve null se não responder em 20 s ou se o serviço
+ * de localização estiver desligado. Não usa a última posição conhecida: ela pode estar
+ * a quarteirões de distância (foi a causa do mapa abrir numa rua errada).
  *
- * Se o GPS não responder em 10 s, usa a última posição conhecida do aparelho.
- * Devolve null se nenhuma das duas estiver disponível.
+ * Regra 6: o resultado só pode viver em memória (estado do React ou variável local) —
+ * nunca em AsyncStorage, log ou analytics.
  */
 export async function getCurrentCoordinate(
-  accuracy: Location.Accuracy = Location.Accuracy.Balanced,
+  accuracy: Location.Accuracy = Location.Accuracy.High,
 ): Promise<Coordinate | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const timeout = new Promise<null>((resolve) => {
-      timer = setTimeout(() => resolve(null), POSITION_TIMEOUT_MS);
+      timer = setTimeout(() => resolve(null), PRECISE_TIMEOUT_MS);
     });
-    const position =
-      (await Promise.race([Location.getCurrentPositionAsync({ accuracy }), timeout])) ??
-      (await Location.getLastKnownPositionAsync());
-    if (!position) return null;
-    return { lat: position.coords.latitude, lng: position.coords.longitude };
+    const position = await Promise.race([Location.getCurrentPositionAsync({ accuracy }), timeout]);
+    return position ? toCoordinate(position) : null;
   } catch {
-    // Serviço de localização desligado ou erro do sistema: tratamos como "sem posição".
     return null;
   } finally {
     clearTimeout(timer);
   }
 }
 
+/** Última posição conhecida, só se for recente (5 min) e razoável (raio ≤ 500 m). */
+async function getRecentLastKnown(): Promise<Coordinate | null> {
+  try {
+    const position = await Location.getLastKnownPositionAsync({
+      maxAge: LAST_KNOWN_MAX_AGE_MS,
+      requiredAccuracy: LAST_KNOWN_MAX_RADIUS_M,
+    });
+    return position ? toCoordinate(position) : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Pede a permissão de localização em PRIMEIRO PLANO (nunca em segundo plano) e lê
- * a posição uma vez, para centralizar o mapa ao abrir.
+ * Pede a permissão de localização em PRIMEIRO PLANO (nunca em segundo plano).
+ * Em duas etapas, para o mapa não ficar esperando o GPS:
+ *   1. libera a tela já com a última posição recente (source 'approx'), se houver;
+ *   2. troca pela leitura precisa do GPS quando ela chegar (source 'precise').
+ * A tela decide se move a câmera ao receber a posição precisa.
  */
 export function useForegroundLocation() {
   const [state, setState] = useState<LocationState>({ status: 'loading' });
@@ -56,8 +87,18 @@ export function useForegroundLocation() {
         setState({ status: 'denied' });
         return;
       }
-      const coords = await getCurrentCoordinate();
-      if (!cancelled) setState({ status: 'granted', coords });
+
+      const approx = await getRecentLastKnown();
+      if (cancelled) return;
+      setState({ status: 'granted', coords: approx, source: approx ? 'approx' : null, searching: true });
+
+      const precise = await getCurrentCoordinate();
+      if (cancelled) return;
+      setState(
+        precise
+          ? { status: 'granted', coords: precise, source: 'precise', searching: false }
+          : { status: 'granted', coords: approx, source: approx ? 'approx' : null, searching: false },
+      );
     }
 
     start().catch(() => {
@@ -69,11 +110,11 @@ export function useForegroundLocation() {
     };
   }, []);
 
-  /** Lê a posição de novo (botão "recentralizar"). Não pede permissão outra vez. */
+  /** Lê a posição precisa de novo (botão "recentralizar"). Não pede permissão outra vez. */
   const refresh = useCallback(async (): Promise<Coordinate | null> => {
     if (state.status !== 'granted') return null;
     const coords = await getCurrentCoordinate();
-    if (coords) setState({ status: 'granted', coords });
+    if (coords) setState({ status: 'granted', coords, source: 'precise', searching: false });
     return coords;
   }, [state.status]);
 
