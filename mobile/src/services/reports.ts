@@ -1,4 +1,4 @@
-// Camada de serviço: a ÚNICA porta do app para o banco. Só chama as 3 RPCs
+// Camada de serviço: a ÚNICA porta do app para o banco. Só chama as RPCs
 // (nunca tabelas direto) e devolve dados tipados ou um AppError já traduzido.
 import { type AppError, appError, toAppError } from '@/constants/errors';
 import { supabase } from '@/lib/supabase';
@@ -74,6 +74,29 @@ export async function getActiveHeatmap(bbox: BoundingBox): Promise<ServiceResult
   });
   if (error) return { data: null, error: toAppError(error, status) };
   return { data: (data ?? []) as HeatmapCell[], error: null };
+}
+
+// ------------------------------------------------------- count_active_neighbors
+
+/** Retorno de count_active_neighbors (0002_count_active_neighbors.sql). */
+export type ActiveNeighbors = {
+  /** Moradores DISTINTOS ativos (3 h) a até 150 m do ponto (já encaixado na grade). */
+  users_150m: number;
+  /** true se o próprio usuário está entre eles (para "Você e mais X vizinhos"). */
+  includes_me: boolean;
+};
+
+/** Conta moradores distintos perto de um ponto. Usar o centro da tela, não o GPS. */
+export async function countActiveNeighbors(
+  lat: number,
+  lng: number,
+): Promise<ServiceResult<ActiveNeighbors>> {
+  const { data, error, status } = await supabase.rpc('count_active_neighbors', {
+    p_lat: lat,
+    p_lng: lng,
+  });
+  if (error) return { data: null, error: toAppError(error, status) };
+  return { data: data as ActiveNeighbors, error: null };
 }
 
 // -------------------------------------------------------------------- get_alert
