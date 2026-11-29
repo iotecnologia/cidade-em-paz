@@ -7,8 +7,13 @@ import { PRIVACY_POLICY_URL } from '@/constants/site';
 import type { Palette } from '@/constants/theme';
 import { type ThemePreference, useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
-const THEME_OPTIONS: readonly { value: ThemePreference; label: string }[] = [
-  { value: 'system', label: 'Sistema' },
+const THEME_OPTIONS: readonly { value: ThemePreference; label: string; caption?: string }[] = [
+  { value: 'system', label: 'Sistema', caption: 'Segue o tema claro ou escuro do celular.' },
+  {
+    value: 'daynight',
+    label: 'Dia/Noite',
+    caption: 'Claro de dia e escuro à noite, pelo horário do sol na sua região.',
+  },
   { value: 'light', label: 'Claro' },
   { value: 'dark', label: 'Escuro' },
 ];
@@ -61,6 +66,7 @@ function MenuSheet({ onClose }: { onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const { preference, setPreference } = useTheme();
   const version = Constants.expoConfig?.version ?? '';
+  const caption = THEME_OPTIONS.find((option) => option.value === preference)?.caption;
 
   return (
     <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
@@ -79,14 +85,18 @@ function MenuSheet({ onClose }: { onClose: () => void }) {
               accessibilityRole="radio"
               accessibilityState={{ selected }}
             >
-              <Text style={[styles.segmentText, selected && styles.segmentTextOn]}>
+              <Text
+                style={[styles.segmentText, selected && styles.segmentTextOn]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
                 {option.label}
               </Text>
             </Pressable>
           );
         })}
       </View>
-      <Text style={styles.caption}>“Sistema” segue o tema claro ou escuro do celular.</Text>
+      {caption ? <Text style={styles.caption}>{caption}</Text> : null}
 
       {PRIVACY_POLICY_URL ? (
         <Pressable
@@ -156,19 +166,21 @@ const makeStyles = (colors: Palette) =>
       textTransform: 'uppercase',
       letterSpacing: 0.5,
     },
-    segment: { flexDirection: 'row', gap: 8 },
+    segment: { flexDirection: 'row', gap: 6 },
     segmentItem: {
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
       minHeight: 44,
+      paddingHorizontal: 4,
       borderRadius: 10,
       borderWidth: 1,
       borderColor: colors.border,
       backgroundColor: colors.background,
     },
     segmentItemOn: { borderColor: colors.accent, backgroundColor: colors.accent },
-    segmentText: { color: colors.text, fontSize: 15, fontWeight: '600' },
+    // 4 opções lado a lado: 14 pt e encolhe sozinho se não couber (adjustsFontSizeToFit).
+    segmentText: { color: colors.text, fontSize: 14, fontWeight: '600' },
     segmentTextOn: { color: colors.background },
     caption: { color: colors.textMuted, fontSize: 12 },
     row: {

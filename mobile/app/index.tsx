@@ -56,10 +56,17 @@ function toViewport(bounds: LngLatBounds, center: LngLat): Viewport {
 
 // Tela 1 (rota "/"): mapa (claro ou escuro, conforme o tema) com a mancha de calor e o card de vizinhos.
 export default function MapScreen() {
-  const { colors, scheme } = useTheme();
+  const { colors, scheme, setApproxPosition } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const { state: location, refresh: refreshLocation } = useForegroundLocation();
+
+  // Tema Dia/Noite: entrega a posição que o mapa já tem em memória. O provider
+  // arredonda (~11 km) e não salva nem envia (regra 6).
+  const approxCoords = location.status === 'granted' ? location.coords : null;
+  useEffect(() => {
+    setApproxPosition(approxCoords);
+  }, [approxCoords, setApproxPosition]);
   const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
   const [viewport, setViewport] = useState<Viewport | null>(null);
