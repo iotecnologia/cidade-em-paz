@@ -54,13 +54,14 @@
 * **Didática:** explicar cada arquivo em português simples — o que faz e por que existe — traduzindo as palavras-chave em inglês (ex.: `async` = assíncrono, `await` = aguarde, `export` = exportar, `return` = retorne, `try/catch` = tente/capture o erro). Linguagem técnica direta, **sem analogias**.
 * **Qualidade:** rodar `npx tsc --noEmit` antes de cada commit; não commitar com erro de tipo.
 * **Commits atômicos:** pequenos e descritivos (mostrar a mensagem antes). Ao final de cada etapa, resumir em **O que fizemos / Onde estamos / Para onde vamos** e atualizar o checklist abaixo.
+* **Branches e Pull Request:** cada passo é feito numa branch própria `passo-N` (ex.: `passo-3`), criada a partir da `main` atualizada. Nunca commitar direto na `main`. Fazer push ao final de cada commit (nada fica só no container) e levar o passo para a `main` via Pull Request.
 * **Limite do ambiente:** a sessão roda na nuvem; o teste em celular é feito por mim após o build no EAS.
 
 ---
 
 ## 6. Checklist de Progresso do Projeto
 - [ ] **Passo 1:** Banco PostgreSQL + PostGIS, tabelas, RLS e RPCs (`supabase/migrations/0001_init.sql`). — Script pronto e testado localmente; marcar após rodar no Supabase real e passar o teste da Parte 10.
-- [ ] **Passo 2:** Projeto Expo em `/mobile` (TypeScript + `expo-router`), libs nativas instaladas (`@maplibre/maplibre-react-native`, `expo-location`, `expo-audio`), `eas.json`, cliente Supabase, login anônimo automático, serviços tipados das 3 RPCs e botão de DEBUG testando `create_report` e `RATE_LIMIT_AREA`.
+- [ ] **Passo 2:** Projeto Expo em `/mobile` (TypeScript + `expo-router`), libs nativas instaladas (`@maplibre/maplibre-react-native`, `expo-location`, `expo-audio`), `eas.json`, cliente Supabase, login anônimo automático, serviços tipados das 3 RPCs e botão de DEBUG testando `create_report` e `RATE_LIMIT_AREA`. — Código pronto na branch `passo-2` (`tsc` sem erros); marcar após o teste no Android com o development build do EAS.
 - [ ] **Passo 3:** Tela 1 — Mapa Dark Mode com MapLibre, camada Heatmap via polling de 45 s e card "X vizinhos reportando nesta região agora" (raio de 150 m; contagem por bairro só quando a tabela `neighborhoods` for carregada via migração nova).
 - [ ] **Passo 4:** Tela 2 — Bottom Sheet de registro em 2 toques (categoria, termômetro de incômodo, medição qualitativa opcional via `expo-audio`).
 - [ ] **Passo 5:** Tela 3 — Dossiê no app (script para ligar 153/190 + compartilhamento), migração de Broadcast do dossiê, página pública Next.js (`/web/app/alerta/[id]`) e ativação do Turnstile.
