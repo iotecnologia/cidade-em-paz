@@ -1,0 +1,28 @@
+// Configurações fixas do mapa principal (Tela 1). Centralizadas aqui para as
+// telas e hooks não espalharem números soltos.
+import type { HeatmapLevel } from '@/services/reports';
+
+/** Estilo escuro gratuito do OpenFreeMap (sem chave). Exige atribuição ao OpenStreetMap. */
+export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
+
+/** Intervalo do polling do get_active_heatmap (regra 9: entre 30 e 60 s). */
+export const POLL_INTERVAL_MS = 45_000;
+
+/** Espera depois que o mapa para de se mover antes de buscar de novo (debounce). */
+export const REGION_DEBOUNCE_MS = 1_000;
+
+/** Zoom ao abrir o mapa na localização do usuário (~ alguns quarteirões na tela). */
+export const INITIAL_ZOOM = 15;
+
+/** Centro de reserva quando a permissão de localização é negada: centro de Campinas. */
+export const FALLBACK_CENTER = { lat: -22.9056, lng: -47.0608 } as const;
+
+/** Zoom do centro de reserva: mostra a cidade inteira cabendo no limite de 0,5°. */
+export const FALLBACK_ZOOM = 12;
+
+/** Cor base de cada nível que o backend calcula (campo `level`). Ordem = de baixo para cima. */
+export const HEATMAP_LEVELS: readonly { level: HeatmapLevel; rgb: string }[] = [
+  { level: 'amarelo', rgb: '250, 204, 21' },
+  { level: 'laranja', rgb: '249, 115, 22' },
+  { level: 'critico', rgb: '239, 68, 68' },
+];
