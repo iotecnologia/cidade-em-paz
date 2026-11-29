@@ -59,6 +59,9 @@ export function DebugPanel({ onReported }: Props) {
     if (!error) onReported?.();
   }
 
+  // Segunda proteção: mesmo se alguém montar o painel fora do `__DEV__`, ele não aparece.
+  if (!__DEV__) return null;
+
   if (!open) {
     return (
       <Pressable style={styles.chip} onPress={() => setOpen(true)}>

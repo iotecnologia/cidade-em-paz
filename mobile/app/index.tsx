@@ -9,7 +9,7 @@ import {
   NativeUserLocation,
   type ViewStateChangeEvent,
 } from '@maplibre/maplibre-react-native';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -25,6 +25,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DebugPanel } from '@/components/DebugPanel';
 import { HeatmapLayer } from '@/components/map/HeatmapLayer';
 import { NeighborsCard } from '@/components/map/NeighborsCard';
+import { ReportButton } from '@/components/report/ReportButton';
+import { ReportSheet } from '@/components/report/ReportSheet';
 import {
   FALLBACK_CENTER,
   FALLBACK_ZOOM,
@@ -52,6 +54,7 @@ export default function MapScreen() {
   const cameraRef = useRef<CameraRef>(null);
   const [viewport, setViewport] = useState<Viewport | null>(null);
   const [mapLoaded, setMapLoaded] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const polling = useHeatmapPolling(viewport);
 
   // Posição de abertura da câmera: calculada uma vez só (o Camera só lê no início).
@@ -105,6 +108,12 @@ export default function MapScreen() {
       // Sem problema: o onRegionDidChange preenche no próximo movimento.
     }
   }, []);
+
+  // Relato entrou num alerta: fecha o sheet e abre o Dossiê (conteúdo real no Passo 5).
+  function handleOpenDossier(alertId: string) {
+    setReportOpen(false);
+    router.push({ pathname: '/alerta/[id]', params: { id: alertId } });
+  }
 
   async function handleRecenter() {
     if (location.status === 'denied') {
@@ -194,7 +203,15 @@ export default function MapScreen() {
           tooLarge={polling.tooLarge}
           error={polling.error}
         />
+        <ReportButton disabled={location.status !== 'granted'} onPress={() => setReportOpen(true)} />
       </View>
+
+      <ReportSheet
+        visible={reportOpen}
+        onClose={() => setReportOpen(false)}
+        onReported={polling.refresh}
+        onOpenDossier={handleOpenDossier}
+      />
     </View>
   );
 }
