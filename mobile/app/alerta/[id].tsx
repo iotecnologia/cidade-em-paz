@@ -10,6 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CallPoliceSection } from '@/components/emergency/CallPoliceSection';
 import { findOption, REPORT_CATEGORIES } from '@/constants/categories';
@@ -66,6 +67,7 @@ function sortedCategories(alert: AlertDetails): { category: ReportCategory; tota
 // pede (botão ou puxar para baixo). Sem polling nem Realtime — o Broadcast entra na 5b.
 export default function AlertScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
   const [alert, setAlert] = useState<AlertDetails | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
@@ -151,7 +153,8 @@ export default function AlertScreen() {
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={styles.content}
+      // Barra de navegação do Android (edge-to-edge): o fim da tela não fica atrás dela.
+      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
       refreshControl={
         <RefreshControl
           refreshing={loading === 'pull'}
@@ -205,8 +208,8 @@ export default function AlertScreen() {
             );
           })}
           <Text style={styles.caption}>
-            Cada morador pode indicar mais de uma fonte. Fontes indicadas por menos de{' '}
-            {K_ANONYMITY_MIN} moradores não aparecem, para proteger quem relatou.
+            Cada morador pode indicar mais de uma fonte. Algumas fontes podem não aparecer, para
+            proteger quem relatou.
           </Text>
         </View>
       ) : null}
@@ -260,7 +263,7 @@ function PrimaryButton({ label, onPress }: { label: string; onPress: () => void 
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { gap: 12, padding: 16, paddingBottom: 32 },
+  content: { gap: 12, padding: 16 },
   center: {
     flex: 1,
     alignItems: 'center',
