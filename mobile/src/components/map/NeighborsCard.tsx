@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppError } from '@/constants/errors';
 import { colors } from '@/constants/theme';
@@ -10,10 +10,18 @@ type Props = {
   loading: boolean;
   tooLarge: boolean;
   error: AppError | null;
+  /** Alerta da região crítica no centro do mapa; o card vira botão para o Dossiê. */
+  alertId?: string | null;
+  onOpenAlert?: (alertId: string) => void;
 };
 
-/** O que o card mostra: ícone à esquerda + título + subtítulo, 1 linha cada. */
-type CardContent = { icon: string; title: string; subtitle: string };
+/** O que o card mostra: ícone à esquerda + título + subtítulo (+ ação), 1 linha cada. */
+type CardContent = { icon: string; title: string; subtitle: string; action?: string };
+
+/** Altura fixa: 2 linhas; 3 só na região crítica (cresce com animação suave). */
+const HEIGHT_NORMAL = 72;
+const HEIGHT_ALERT = 94;
+const HEIGHT_MS = 200;
 
 function vizinhos(n: number): string {
   return `${n} ${n === 1 ? 'vizinho' : 'vizinhos'}`;
@@ -24,9 +32,22 @@ function vizinhos(n: number): string {
  * ausência). Os números vêm de count_active_neighbors, que conta moradores DISTINTOS
  * (regra 11); o próprio usuário não é chamado de "vizinho" de si mesmo.
  */
-function cardContent({ neighbors, tooLarge, error }: Props): CardContent {
+function cardContent({ neighbors, tooLarge, error, alertId }: Props): CardContent {
   if (tooLarge) {
     return { icon: '🔍', title: 'Aproxime o mapa', subtitle: 'para ver os vizinhos desta região' };
+  }
+  if (neighbors && alertId) {
+    const { users_150m: total, includes_me: me } = neighbors;
+    // Contagem só quando soma (regra 15); o centro da tela pode ter menos que a região.
+    let subtitle = 'Moradores relatando agora';
+    if (me && total > 1) subtitle = `Você e mais ${vizinhos(total - 1)} relatando`;
+    else if (!me && total > 0) subtitle = `${vizinhos(total)} relatando agora`;
+    return {
+      icon: '🚨',
+      title: 'Região em alerta',
+      subtitle,
+      action: 'Toque para ver o dossiê e ligar ›',
+    };
   }
   if (neighbors) {
     const { users_150m: total, includes_me: me } = neighbors;
@@ -49,43 +70,78 @@ function cardContent({ neighbors, tooLarge, error }: Props): CardContent {
   return { icon: '⏳', title: 'Buscando relatos…', subtitle: 'perto do centro do mapa' };
 }
 
-/** Card fixo sobre o mapa, com altura fixa de 2 linhas (não "pula" de tamanho). */
+/**
+ * Card fixo sobre o mapa. Altura fixa de 2 linhas; na região crítica cresce para 3
+ * (com animação) e o card inteiro vira botão para o Dossiê.
+ */
 export function NeighborsCard(props: Props) {
-  const { neighbors, loading, tooLarge, error } = props;
-  const shown = useFadedContent(cardContent(props));
+  const { neighbors, loading, tooLarge, error, alertId, onOpenAlert } = props;
+  const content = cardContent(props);
+  const shown = useFadedContent(content);
   // Erro com dados antigos na tela: mantém o texto e só sinaliza com um ⚠ pequeno.
   const stale = error !== null && neighbors !== null && !tooLarge;
+  const critical = content.action !== undefined && !!alertId;
+
+  const height = useRef(new Animated.Value(HEIGHT_NORMAL)).current;
+  useEffect(() => {
+    Animated.timing(height, {
+      toValue: critical ? HEIGHT_ALERT : HEIGHT_NORMAL,
+      duration: HEIGHT_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false, // altura não roda no driver nativo
+    }).start();
+  }, [critical, height]);
 
   return (
-    <View style={styles.card}>
-      <Animated.View style={[styles.row, { opacity: shown.opacity }]}>
-        <Text style={styles.icon}>{shown.content.icon}</Text>
-        <View style={styles.texts}>
-          <Text style={styles.title} numberOfLines={1}>
-            {shown.content.title}
-          </Text>
-          <Text style={styles.subtitle} numberOfLines={1}>
-            {shown.content.subtitle}
-          </Text>
-        </View>
-      </Animated.View>
-      <View style={styles.status}>
-        {loading ? (
-          <ActivityIndicator size="small" color={colors.accent} />
-        ) : stale ? (
-          <Text style={styles.stale} accessibilityLabel="Sem atualização agora">
-            ⚠
-          </Text>
-        ) : null}
-      </View>
-    </View>
+    <Pressable
+      disabled={!critical}
+      onPress={() => {
+        if (alertId) onOpenAlert?.(alertId);
+      }}
+      accessibilityRole={critical ? 'button' : undefined}
+      accessibilityLabel={critical ? 'Região em alerta. Abrir dossiê e ligar' : undefined}
+    >
+      {({ pressed }) => (
+        <Animated.View
+          style={[styles.card, critical && styles.cardAlert, pressed && styles.pressed, { height }]}
+        >
+          <Animated.View style={[styles.row, { opacity: shown.opacity }]}>
+            <Text style={styles.icon}>{shown.content.icon}</Text>
+            <View style={styles.texts}>
+              <Text style={styles.title} numberOfLines={1}>
+                {shown.content.title}
+              </Text>
+              <Text style={styles.subtitle} numberOfLines={1}>
+                {shown.content.subtitle}
+              </Text>
+              {shown.content.action ? (
+                <Text style={styles.action} numberOfLines={1}>
+                  {shown.content.action}
+                </Text>
+              ) : null}
+            </View>
+          </Animated.View>
+          <View style={styles.status}>
+            {loading ? (
+              <ActivityIndicator size="small" color={colors.accent} />
+            ) : stale ? (
+              <Text style={styles.stale} accessibilityLabel="Sem atualização agora">
+                ⚠
+              </Text>
+            ) : null}
+          </View>
+        </Animated.View>
+      )}
+    </Pressable>
   );
 }
 
 const FADE_MS = 120;
 
 function sameContent(a: CardContent, b: CardContent): boolean {
-  return a.icon === b.icon && a.title === b.title && a.subtitle === b.subtitle;
+  return (
+    a.icon === b.icon && a.title === b.title && a.subtitle === b.subtitle && a.action === b.action
+  );
 }
 
 /**
@@ -120,7 +176,6 @@ function useFadedContent(content: CardContent) {
 
 const styles = StyleSheet.create({
   card: {
-    height: 72,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
@@ -137,4 +192,7 @@ const styles = StyleSheet.create({
   subtitle: { color: colors.textMuted, fontSize: 13 },
   status: { width: 20, alignItems: 'center' },
   stale: { color: colors.danger, fontSize: 14, fontWeight: '700' },
+  cardAlert: { borderWidth: 2, borderColor: colors.danger },
+  action: { color: colors.danger, fontSize: 13, fontWeight: '700' },
+  pressed: { opacity: 0.8 },
 });

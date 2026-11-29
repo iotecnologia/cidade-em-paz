@@ -10,7 +10,7 @@ import {
   type ViewStateChangeEvent,
 } from '@maplibre/maplibre-react-native';
 import { router, Stack } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -23,6 +23,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DebugPanel } from '@/components/DebugPanel';
+import { CriticalMarkers } from '@/components/map/CriticalMarkers';
 import { HeatmapLayer } from '@/components/map/HeatmapLayer';
 import { NeighborsCard } from '@/components/map/NeighborsCard';
 import { RenewButton } from '@/components/report/RenewButton';
@@ -82,15 +83,34 @@ export default function MapScreen() {
     [],
   );
 
+  // Abre o Dossiê. Ignora um 2º pedido em seguida: tocar no marcador também pode
+  // disparar o toque do mapa, e o Dossiê não deve abrir duas vezes.
+  const lastOpenRef = useRef(0);
+  const openAlert = useCallback((alertId: string) => {
+    const now = Date.now();
+    if (now - lastOpenRef.current < 800) return;
+    lastOpenRef.current = now;
+    router.push({ pathname: '/alerta/[id]', params: { id: alertId } });
+  }, []);
+
   // Toque no mapa: perto de uma região crítica com alerta, abre o Dossiê dela (Tela 3).
   const cells = polling.cells;
   const handleMapPress = useCallback(
     (event: NativeSyntheticEvent<{ lngLat: LngLat }>) => {
       const [lng, lat] = event.nativeEvent.lngLat;
       const alertId = findCriticalAlertAt(cells, { lat, lng }, CRITICAL_TAP_RADIUS_M);
-      if (alertId) router.push({ pathname: '/alerta/[id]', params: { id: alertId } });
+      if (alertId) openAlert(alertId);
     },
-    [cells],
+    [cells, openAlert],
+  );
+
+  // Centro do mapa numa região crítica: o card vira atalho para o Dossiê.
+  const centerAlertId = useMemo(
+    () =>
+      viewport && !polling.tooLarge
+        ? findCriticalAlertAt(cells, viewport.center, CRITICAL_TAP_RADIUS_M)
+        : null,
+    [cells, viewport, polling.tooLarge],
   );
 
   // Durante o movimento: marca cedo que foi o dedo, antes de o GPS preciso chegar.
@@ -202,6 +222,7 @@ export default function MapScreen() {
         <Camera ref={cameraRef} initialViewState={startRef.current} />
         {location.status === 'granted' ? <NativeUserLocation /> : null}
         <HeatmapLayer cells={polling.cells} />
+        <CriticalMarkers cells={polling.cells} onPress={openAlert} />
       </MapLibreMap>
 
       {/* Topo: avisos e DEBUG */}
@@ -234,6 +255,8 @@ export default function MapScreen() {
           loading={polling.loading}
           tooLarge={polling.tooLarge}
           error={polling.error}
+          alertId={centerAlertId}
+          onOpenAlert={openAlert}
         />
         {renewal.candidate ? (
           <RenewButton onPress={() => openReport(renewal.candidate)} />
