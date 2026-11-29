@@ -1,8 +1,9 @@
 import { GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
 import { useMemo } from 'react';
 
-import { HEATMAP_LEVELS } from '@/constants/map';
+import { HEATMAP_THEMES } from '@/constants/map';
 import type { HeatmapCell } from '@/services/reports';
+import { useTheme } from '@/theme/ThemeProvider';
 
 type Props = { cells: HeatmapCell[] };
 
@@ -19,6 +20,7 @@ type Props = { cells: HeatmapCell[] };
  * exponencial de base 2 dobra o raio a cada nível de zoom, como o próprio mapa.
  */
 export function HeatmapLayer({ cells }: Props) {
+  const { levels, alphas } = HEATMAP_THEMES[useTheme().scheme];
   const data = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
     () => ({
       type: 'FeatureCollection',
@@ -34,7 +36,7 @@ export function HeatmapLayer({ cells }: Props) {
 
   return (
     <GeoJSONSource id="heatmap-cells" data={data}>
-      {HEATMAP_LEVELS.map(({ level, rgb }) => (
+      {levels.map(({ level, rgb }) => (
         <Layer
           key={level}
           id={`heatmap-${level}`}
@@ -57,9 +59,9 @@ export function HeatmapLayer({ cells }: Props) {
               ['linear'],
               ['heatmap-density'],
               0, `rgba(${rgb}, 0)`,
-              0.2, `rgba(${rgb}, 0.35)`,
-              0.6, `rgba(${rgb}, 0.65)`,
-              1, `rgba(${rgb}, 0.85)`,
+              0.2, `rgba(${rgb}, ${alphas[0]})`,
+              0.6, `rgba(${rgb}, ${alphas[1]})`,
+              1, `rgba(${rgb}, ${alphas[2]})`,
             ],
             'heatmap-opacity': 0.9,
           }}

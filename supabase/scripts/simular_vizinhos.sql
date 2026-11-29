@@ -56,8 +56,9 @@ declare
   -- ===================================================================
 
   v_raio_m    constant double precision := 40;
+  -- 'animais' exige a migração 0008_category_animals.sql (senão o script falha aqui).
   v_categorias public.report_category[] :=
-    array['baile_festa', 'bar_comercio', 'carro_som', 'vizinho', 'evento_obra']::public.report_category[];
+    array['baile_festa', 'bar_comercio', 'carro_som', 'vizinho', 'evento_obra', 'animais']::public.report_category[];
   v_incomodos public.annoyance_level[] :=
     array['moderado', 'alto', 'insuportavel']::public.annoyance_level[];
   v_uid       uuid;

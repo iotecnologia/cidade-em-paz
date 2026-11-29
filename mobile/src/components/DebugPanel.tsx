@@ -5,7 +5,8 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { appError } from '@/constants/errors';
 import { FALLBACK_CENTER } from '@/constants/map';
-import { colors } from '@/constants/theme';
+import type { Palette } from '@/constants/theme';
+import { useColors, useThemedStyles } from '@/theme/ThemeProvider';
 import { type Coordinate, getCurrentCoordinate } from '@/hooks/useForegroundLocation';
 import { createReport, type CreateReportResult } from '@/services/reports';
 
@@ -27,6 +28,7 @@ type Props = {
  * - posição ATUAL do GPS, que existe só nesta função até ir para a RPC (regra 6).
  */
 export function DebugPanel({ onReported }: Props) {
+  const styles = useThemedStyles(makeStyles);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState<Target | null>(null);
   const [output, setOutput] = useState<DebugOutput | null>(null);
@@ -128,6 +130,8 @@ function DebugButton(props: {
   disabled: boolean;
   onPress: () => void;
 }) {
+  const colors = useColors();
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
       style={[styles.button, props.disabled && styles.disabled]}
@@ -143,41 +147,42 @@ function DebugButton(props: {
   );
 }
 
-const styles = StyleSheet.create({
-  chip: {
-    alignSelf: 'flex-end',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.accent,
-    backgroundColor: colors.surface,
-  },
-  chipText: { color: colors.accent, fontSize: 12, fontWeight: '700' },
-  panel: {
-    maxHeight: 360,
-    padding: 16,
-    gap: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.accent,
-    backgroundColor: colors.surface,
-  },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { color: colors.accent, fontSize: 13, fontWeight: '700' },
-  close: { color: colors.textMuted, fontSize: 13 },
-  content: { gap: 12 },
-  button: {
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderRadius: 10,
-    backgroundColor: colors.accent,
-  },
-  buttonText: { color: colors.background, fontSize: 15, fontWeight: '600' },
-  disabled: { opacity: 0.6 },
-  mono: { color: colors.text, fontFamily: 'monospace', fontSize: 13 },
-  errorText: { color: colors.danger, fontSize: 15 },
-  link: { color: colors.accent, fontSize: 15, textDecorationLine: 'underline' },
-});
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
+    chip: {
+      alignSelf: 'flex-end',
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: colors.accent,
+      backgroundColor: colors.surface,
+    },
+    chipText: { color: colors.accent, fontSize: 12, fontWeight: '700' },
+    panel: {
+      maxHeight: 360,
+      padding: 16,
+      gap: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: colors.accent,
+      backgroundColor: colors.surface,
+    },
+    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    title: { color: colors.accent, fontSize: 13, fontWeight: '700' },
+    close: { color: colors.textMuted, fontSize: 13 },
+    content: { gap: 12 },
+    button: {
+      alignItems: 'center',
+      paddingVertical: 12,
+      borderRadius: 10,
+      backgroundColor: colors.accent,
+    },
+    buttonText: { color: colors.background, fontSize: 15, fontWeight: '600' },
+    disabled: { opacity: 0.6 },
+    mono: { color: colors.text, fontFamily: 'monospace', fontSize: 13 },
+    errorText: { color: colors.danger, fontSize: 15 },
+    link: { color: colors.accent, fontSize: 15, textDecorationLine: 'underline' },
+  });

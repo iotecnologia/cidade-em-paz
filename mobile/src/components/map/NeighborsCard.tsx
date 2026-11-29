@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppError } from '@/constants/errors';
-import { colors } from '@/constants/theme';
+import type { Palette } from '@/constants/theme';
+import { useColors, useThemedStyles } from '@/theme/ThemeProvider';
 import type { ActiveNeighbors } from '@/services/reports';
 
 type Props = {
@@ -75,6 +76,8 @@ function cardContent({ neighbors, tooLarge, error, alertId }: Props): CardConten
  * (com animação) e o card inteiro vira botão para o Dossiê.
  */
 export function NeighborsCard(props: Props) {
+  const colors = useColors();
+  const styles = useThemedStyles(makeStyles);
   const { neighbors, loading, tooLarge, error, alertId, onOpenAlert } = props;
   const content = cardContent(props);
   const shown = useFadedContent(content);
@@ -174,25 +177,26 @@ function useFadedContent(content: CardContent) {
   return { content: shownContent, opacity };
 }
 
-const styles = StyleSheet.create({
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    gap: 8,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  icon: { width: 32, fontSize: 24, textAlign: 'center', color: colors.text },
-  texts: { flex: 1, gap: 2 },
-  title: { color: colors.text, fontSize: 16, fontWeight: '700' },
-  subtitle: { color: colors.textMuted, fontSize: 13 },
-  status: { width: 20, alignItems: 'center' },
-  stale: { color: colors.danger, fontSize: 14, fontWeight: '700' },
-  cardAlert: { borderWidth: 2, borderColor: colors.danger },
-  action: { color: colors.danger, fontSize: 13, fontWeight: '700' },
-  pressed: { opacity: 0.8 },
-});
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
+    card: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 14,
+      gap: 8,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+    icon: { width: 32, fontSize: 24, textAlign: 'center', color: colors.text },
+    texts: { flex: 1, gap: 2 },
+    title: { color: colors.text, fontSize: 16, fontWeight: '700' },
+    subtitle: { color: colors.textMuted, fontSize: 13 },
+    status: { width: 20, alignItems: 'center' },
+    stale: { color: colors.danger, fontSize: 14, fontWeight: '700' },
+    cardAlert: { borderWidth: 2, borderColor: colors.danger },
+    action: { color: colors.danger, fontSize: 13, fontWeight: '700' },
+    pressed: { opacity: 0.8 },
+  });
