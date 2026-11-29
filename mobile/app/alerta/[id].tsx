@@ -176,7 +176,9 @@ export default function AlertScreen() {
           Começou {formatMoment(alert.created_at)} · último relato {formatMoment(alert.last_report_at)}
         </Text>
         {!alert.is_active ? (
-          <Text style={styles.muted}>Sem relatos novos há mais de 3 horas.</Text>
+          <Text style={styles.muted}>
+            Alerta encerrado · último relato {formatMoment(alert.last_report_at)}
+          </Text>
         ) : null}
       </View>
 
