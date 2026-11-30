@@ -64,11 +64,17 @@
 
 ---
 
-## 6. Pendências antes do lançamento
+## 6. Pendências
+
+### Antes do lançamento
+- [ ] **Supabase Pro** antes do lançamento: o plano grátis pausa o projeto por inatividade e não tem backup diário.
 - [ ] **Scripts de `supabase/scripts/` (simulação) só podem rodar antes do lançamento.** Depois do lançamento, só num projeto Supabase separado de desenvolvimento — **nunca em produção**. Antes de lançar, rodar `limpar_simulacao.sql` e conferir que não sobrou usuário com `raw_app_meta_data.simulacao = true`.
 - [ ] Carregar polígonos de bairros em `neighborhoods` via migração nova.
 - [ ] Política de privacidade LGPD (dados pseudonimizados) + formulário Data Safety da Play Store.
 - [ ] Revisão por advogado dos textos jurídicos (script 190/153, orientação sobre representação/TCO, art. 42 da LCP) — regra 14.
+
+### Pós-lançamento
+- [ ] **Redundância do mapa:** o OpenFreeMap é gratuito e sem garantia de funcionamento. Depois do lançamento, configurar um provedor reserva (ex.: MapTiler, pode ser plano pago) com troca automática se o principal falhar.
 
 ---
 
