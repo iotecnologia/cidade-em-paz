@@ -14,6 +14,9 @@ const MAP_STYLES = {
   dark: 'https://tiles.openfreemap.org/styles/dark',
 } as const;
 
+/** Worker do maplibre-gl copiado para /public por scripts/copy-maplibre-worker.mjs. */
+const WORKER_PATH = '/maplibre/maplibre-gl-worker.mjs';
+
 /** Folga ao redor do círculo, para a região caber com contexto (≈ 400 m visíveis). */
 const MARGIN_M = 60;
 const REGION_COLOR = '#EF4444';
@@ -73,8 +76,12 @@ export function RegionMap({ lat, lng, radiusM, neighborhood }: Props) {
 
     (async () => {
       try {
-        const { Map } = await import('maplibre-gl');
+        const maplibre = await import('maplibre-gl');
         if (cancelled || !containerRef.current) return;
+        // O worker é servido de /public (copiado no predev/prebuild): o endereço que a
+        // biblioteca calcula sozinha não existe depois do empacotamento do Next.
+        maplibre.setWorkerUrl(`${WORKER_PATH}?v=${maplibre.getVersion()}`);
+        const { Map } = maplibre;
         map = new Map({
           container: containerRef.current,
           style: styleUrl(),
