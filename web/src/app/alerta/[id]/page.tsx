@@ -7,6 +7,7 @@ import {
   type AlertDetails,
   alertConfirmation,
   alertTitle,
+  QUORUM_RADIUS_M,
   shareMessage,
   sortedCategories,
 } from '@shared/dossier';
@@ -25,6 +26,7 @@ import { siteUrl } from '@/lib/site';
 import { AutoRefresh } from './AutoRefresh';
 import { CopyButton, ShareButton } from './ClientButtons';
 import styles from './dossier.module.css';
+import { RegionMap } from './RegionMap';
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -101,6 +103,14 @@ async function Dossier({ params }: Props) {
           {formatMoment(alert.last_report_at, now)} (horário de Brasília)
         </p>
       </section>
+
+      {/* Regra 8: só a área aproximada (centro de exibição da 0009), sem marcador. */}
+      <RegionMap
+        lat={alert.lat}
+        lng={alert.lng}
+        radiusM={QUORUM_RADIUS_M}
+        neighborhood={alert.neighborhood}
+      />
 
       {/* Regra 15: número só quando soma (>= K); nunca "poucos" nem "nenhum". */}
       <section className={styles.stats}>

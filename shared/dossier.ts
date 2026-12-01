@@ -11,6 +11,12 @@ import { type Confirmation, confirmationPhrase } from './legal';
  */
 export const K_ANONYMITY_MIN = 3;
 
+/**
+ * Raio (m) em que o backend conta os moradores do quórum (ST_DWithin 150 no
+ * create_report / get_alert). O mapa do site desenha a região com este raio.
+ */
+export const QUORUM_RADIUS_M = 150;
+
 /** Retorno de get_alert (0001; k-anonimato na 0004; janela de 1 hora na 0006). */
 export type AlertDetails = {
   id: string;
