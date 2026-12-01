@@ -68,6 +68,7 @@
 
 ### Antes do lançamento
 - [ ] **Supabase Pro** antes do lançamento: o plano grátis pausa o projeto por inatividade e não tem backup diário.
+- [ ] **Domínio próprio:** comprar `cidadeempaz.com.br`, ligar na Vercel e trocar a URL base do site (variável de ambiente do `/web` e `PUBLIC_SITE_URL` do app).
 - [ ] **Scripts de `supabase/scripts/` (simulação) só podem rodar antes do lançamento.** Depois do lançamento, só num projeto Supabase separado de desenvolvimento — **nunca em produção**. Antes de lançar, rodar `limpar_simulacao.sql` e conferir que não sobrou usuário com `raw_app_meta_data.simulacao = true`.
 - [ ] Carregar polígonos de bairros em `neighborhoods` via migração nova.
 - [ ] Política de privacidade LGPD (dados pseudonimizados) + formulário Data Safety da Play Store.
