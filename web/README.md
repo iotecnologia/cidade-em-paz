@@ -14,3 +14,7 @@ npm run dev        # http://localhost:3000
 npm run typecheck  # obrigatório antes de cada commit
 npm run build
 ```
+
+Deploy: projeto na Vercel com Root Directory = `web`. Cada push que altera `/web`
+gera um deploy de pré-visualização (protegido por login); o merge na `main` publica
+em produção.
