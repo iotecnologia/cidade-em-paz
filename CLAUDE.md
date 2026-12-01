@@ -68,6 +68,7 @@
 
 ### Antes do lançamento
 - [ ] **Supabase Pro** antes do lançamento: o plano grátis pausa o projeto por inatividade e não tem backup diário.
+- [ ] **Vercel Hobby × Pro:** o Hobby é para uso pessoal/não comercial; decidir antes do lançamento se o projeto (organização `iotecnologia`) precisa do Pro. O Hobby também não faz deploy se o repositório virar privado.
 - [ ] **Domínio próprio:** comprar `cidadeempaz.com.br`, ligar na Vercel e trocar a URL base do site (variável de ambiente do `/web` e `PUBLIC_SITE_URL` do app).
 - [ ] **Scripts de `supabase/scripts/` (simulação) só podem rodar antes do lançamento.** Depois do lançamento, só num projeto Supabase separado de desenvolvimento — **nunca em produção**. Antes de lançar, rodar `limpar_simulacao.sql` e conferir que não sobrou usuário com `raw_app_meta_data.simulacao = true`.
 - [ ] Carregar polígonos de bairros em `neighborhoods` via migração nova.
