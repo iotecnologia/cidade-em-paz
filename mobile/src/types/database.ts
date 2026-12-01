@@ -10,6 +10,8 @@
 // - O retorno `jsonb` de create_report/get_alert é `Json` aqui (como no gerador); o
 //   formato exato desses objetos está em src/services/reports.ts.
 
+import type * as SharedEnums from '@shared/enums';
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
@@ -69,16 +71,10 @@ export type Database = {
       };
     };
     Enums: {
-      // 'animais' entrou na 0008_category_animals.sql
-      report_category:
-        | 'baile_festa'
-        | 'bar_comercio'
-        | 'carro_som'
-        | 'vizinho'
-        | 'evento_obra'
-        | 'animais';
-      annoyance_level: 'moderado' | 'alto' | 'insuportavel';
-      noise_level: 'moderado' | 'alto' | 'muito_alto';
+      // Valores vindos de /shared/enums.ts (fonte única para app e site).
+      report_category: SharedEnums.ReportCategory;
+      annoyance_level: SharedEnums.AnnoyanceLevel;
+      noise_level: SharedEnums.NoiseLevel;
     };
     CompositeTypes: {
       [_ in never]: never;
