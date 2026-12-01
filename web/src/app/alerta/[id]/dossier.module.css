@@ -202,6 +202,23 @@
   gap: 6px;
 }
 
+.mapFigure {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+/* Altura fixa: a página não "pula" quando o mapa carrega. */
+.map {
+  width: 100%;
+  height: 220px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
 .footer {
   margin: 8px 0 0;
   color: var(--text-muted);
