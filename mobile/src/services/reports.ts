@@ -2,6 +2,7 @@
 // (nunca tabelas direto) e devolve dados tipados ou um AppError já traduzido.
 import { type AppError, appError, toAppError } from '@/constants/errors';
 import { supabase } from '@/lib/supabase';
+import { type AlertDetails, isAlertId } from '@shared/dossier';
 import type { AnnoyanceLevel, Database, NoiseLevel, ReportCategory } from '@/types/database';
 
 export type ServiceResult<T> = { data: T; error: null } | { data: null; error: AppError };
@@ -150,34 +151,13 @@ export async function getRenewalStatus(): Promise<ServiceResult<RenewalCandidate
 
 // -------------------------------------------------------------------- get_alert
 
-/** Dados agregados do Dossiê (Parte 8 do SQL). Sem user_id nem pontos individuais. */
-export type AlertDetails = {
-  id: string;
-  /** Nome do bairro; null enquanto a tabela de bairros estiver vazia. */
-  neighborhood: string | null;
-  lat: number;
-  lng: number;
-  created_at: string;
-  last_report_at: string;
-  is_active: boolean;
-  /** Sempre >= 6: o alerta só nasce com o quórum. */
-  peak_users: number;
-  /** Moradores distintos na última hora (0006); null abaixo do k-anonimato (0004). */
-  users_last_hour: number | null;
-  /**
-   * Moradores únicos por categoria. A soma pode passar do total de moradores:
-   * exibir só contagem absoluta, NUNCA porcentagem. Categorias abaixo do
-   * k-anonimato não vêm na resposta (0004).
-   */
-  categories: Partial<Record<ReportCategory, number>>;
-};
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Dados agregados do Dossiê: tipo em /shared/dossier.ts (fonte única com o site). */
+export type { AlertDetails } from '@shared/dossier';
 
 /** Devolve null em `data` quando o id não corresponde a nenhum alerta. */
 export async function getAlert(id: string): Promise<ServiceResult<AlertDetails | null>> {
   // Id fora do formato UUID nunca existe: evita o erro de tipo do Postgres.
-  if (!UUID_PATTERN.test(id)) return { data: null, error: null };
+  if (!isAlertId(id)) return { data: null, error: null };
 
   const { data, error, status } = await supabase.rpc('get_alert', { p_alert_id: id });
   if (error) return { data: null, error: toAppError(error, status) };

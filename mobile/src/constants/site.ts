@@ -1,9 +1,10 @@
-// Site público do Dossiê (Next.js na Vercel — Passo 5c).
+// Site público do Dossiê (Next.js na Vercel — /web, Passo 5c).
 //
-// TODO(5c): definir a URL base quando o domínio existir (ex.: 'https://<domínio>').
-// Enquanto for null, o compartilhamento vai só com o texto, sem link: um link para um
-// domínio que ainda não é nosso poderia levar a um site de terceiros.
-export const PUBLIC_SITE_URL: string | null = null;
+// A URL base vem de EXPO_PUBLIC_SITE_URL (mobile/.env; nos builds do EAS, nas variáveis
+// do EAS). Hoje é o endereço *.vercel.app; com o domínio próprio, basta trocar a variável.
+// Vazia: o compartilhamento vai só com o texto, sem link.
+const configuredSiteUrl = process.env.EXPO_PUBLIC_SITE_URL?.trim().replace(/\/+$/, '');
+export const PUBLIC_SITE_URL: string | null = configuredSiteUrl ? configuredSiteUrl : null;
 
 /**
  * Política de privacidade (pendência LGPD, CLAUDE.md seção 6).

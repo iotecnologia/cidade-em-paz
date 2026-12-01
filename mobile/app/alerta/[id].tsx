@@ -15,14 +15,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CallPoliceSection } from '@/components/emergency/CallPoliceSection';
 import { findOption, REPORT_CATEGORIES } from '@/constants/categories';
 import type { AppError } from '@/constants/errors';
-import { buildCallScript, type Confirmation, confirmationPhrase } from '@/constants/legal';
-import { K_ANONYMITY_MIN } from '@/constants/map';
+import { buildCallScript } from '@/constants/legal';
 import { alertPublicUrl } from '@/constants/site';
 import { useAlertBroadcast } from '@/hooks/useAlertBroadcast';
 import type { Palette } from '@/constants/theme';
 import { useColors, useThemedStyles } from '@/theme/ThemeProvider';
 import { type AlertDetails, getAlert } from '@/services/reports';
-import type { ReportCategory } from '@/types/database';
+import {
+  alertConfirmation,
+  alertTitle,
+  shareMessage,
+  sortedCategories,
+} from '@shared/dossier';
 
 /** 'live' = recarga disparada pelo Broadcast: silenciosa, sem spinner. */
 type LoadMode = 'initial' | 'button' | 'pull' | 'live';
@@ -42,28 +46,6 @@ function formatMoment(iso: string): string {
   return date.toDateString() === new Date().toDateString()
     ? `às ${time}`
     : `em ${formatDay(date)} às ${time}`;
-}
-
-/**
- * Número de moradores para o script e o compartilhamento, sempre com a janela certa:
- * última hora quando há pelo menos K; senão o pico do alerta ("últimas horas");
- * alerta encerrado cita o dia.
- */
-function alertConfirmation(alert: AlertDetails): Confirmation {
-  if (!alert.is_active) {
-    return { kind: 'past', users: alert.peak_users, day: formatDay(new Date(alert.last_report_at)) };
-  }
-  if (alert.users_last_hour !== null && alert.users_last_hour >= K_ANONYMITY_MIN) {
-    return { kind: 'recent', users: alert.users_last_hour };
-  }
-  return { kind: 'hours', users: alert.peak_users };
-}
-
-/** Categorias em contagem absoluta, da maior para a menor (regra 12: nunca porcentagem). */
-function sortedCategories(alert: AlertDetails): { category: ReportCategory; total: number }[] {
-  return (Object.entries(alert.categories) as [ReportCategory, number][])
-    .map(([category, total]) => ({ category, total }))
-    .sort((a, b) => b.total - a.total);
 }
 
 // Rota "/alerta/<id>": Dossiê da região afetada. Carrega ao abrir, quando a pessoa
@@ -113,14 +95,7 @@ export default function AlertScreen() {
   );
 
   async function handleShare(current: AlertDetails) {
-    const where = current.neighborhood ? `no bairro ${current.neighborhood}` : 'numa região';
-    const url = alertPublicUrl(current.id);
-    const message = [
-      `Perturbação do sossego ${where}: a ocorrência ${confirmationPhrase(alertConfirmation(current))} no app Cidade em Paz.`,
-      url,
-    ]
-      .filter(Boolean)
-      .join('\n');
+    const message = shareMessage(current, alertPublicUrl(current.id), formatDay);
     try {
       await Share.share({ message });
     } catch {
@@ -159,7 +134,7 @@ export default function AlertScreen() {
   const categories = sortedCategories(alert);
   const script = buildCallScript({
     neighborhood: alert.neighborhood,
-    confirmation: alertConfirmation(alert),
+    confirmation: alertConfirmation(alert, formatDay),
   });
 
   return (
@@ -190,7 +165,7 @@ export default function AlertScreen() {
             </View>
           ) : null}
         </View>
-        <Text style={styles.title}>{alert.neighborhood ?? 'Região afetada'}</Text>
+        <Text style={styles.title}>{alertTitle(alert)}</Text>
         <Text style={styles.muted}>
           Começou {formatMoment(alert.created_at)} · último relato {formatMoment(alert.last_report_at)}
         </Text>

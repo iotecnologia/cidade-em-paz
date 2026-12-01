@@ -36,12 +36,8 @@ export const CRITICAL_TAP_RADIUS_M = 150;
  */
 export const RENEWAL_MAX_DISTANCE_M = 200;
 
-/**
- * k-anonimato (regra 13): mínimo de moradores distintos para uma região aparecer a
- * terceiros. ESPELHA public.k_anonymity_min() (supabase/migrations/0003_k_anonymity.sql)
- * e serve só para o texto do card — quem aplica a regra é o backend.
- */
-export const K_ANONYMITY_MIN = 3;
+/** k-anonimato (regra 13): fonte única em /shared/dossier.ts. */
+export { K_ANONYMITY_MIN } from '@shared/dossier';
 
 export type HeatmapTheme = {
   /** Cor base de cada nível que o backend calcula (campo `level`). Ordem = de baixo para cima. */
