@@ -16,8 +16,10 @@
 ├── supabase/
 │   ├── migrations/        0001_init.sql, 0002_..., (nunca editar as antigas)
 │   └── scripts/           simulação de vizinhos e limpeza (SQL Editor, só antes do lançamento)
-├── mobile/                app Expo (React Native)
-└── web/                   Next.js — página pública /alerta/[id] (Passo 5)
+├── shared/                TypeScript puro usado pelo app E pelo site (fonte única):
+│                          textos jurídicos (legal.ts), categorias, enums e regras do Dossiê
+├── mobile/                app Expo (React Native) — importa /shared via @shared/* (metro.config.js)
+└── web/                   Next.js na Vercel — página pública /alerta/[id]; importa /shared via @shared/*
 ```
 
 ---
@@ -28,7 +30,7 @@
 * **Mapas:** `@maplibre/maplibre-react-native` com tiles gratuitos (OpenFreeMap / MapTiler Free Tier): estilo `dark` no tema escuro e `positron` no claro. O tema segue o celular por padrão, com escolha manual Sistema/Claro/Escuro no menu ☰ (salva no AsyncStorage). **PROIBIDO usar Google Maps API.**
 * **Áudio / Ruído:** `expo-audio` apenas para *metering* convertido em faixas qualitativas (`moderado`, `alto`, `muito_alto`). **PROIBIDO usar `expo-av` (removido do Expo). PROIBIDO gravar ou subir arquivos de áudio na Fase 1.**
 * **Backend / Banco:** Supabase (Free Tier) + PostgreSQL + PostGIS. Fonte da verdade: `supabase/migrations/`.
-* **Página Web Pública (Passo 5, `/web`):** Next.js na Vercel exibindo `/alerta/[id]`.
+* **Página Web Pública (`/web`):** Next.js 16 na Vercel exibindo `/alerta/[id]`: `get_alert` só no servidor (chave publishable, cache de 30 s), sem Realtime para visitantes (atualiza a cada 60 s + botão), `noindex`, Open Graph sem localização nem número abaixo do k, tema do navegador. Textos e regras de exibição vêm de `/shared` — **nunca duplicar** texto jurídico entre app e site.
 
 ---
 
