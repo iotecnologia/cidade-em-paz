@@ -24,6 +24,15 @@ const nextConfig: NextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         ],
       },
+      {
+        // Página do captcha (regra 5): só o app a abre, numa WebView, como página
+        // principal. Nenhum site pode embuti-la em iframe para tentar obter o token.
+        source: '/captcha',
+        headers: [
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+          { key: 'X-Frame-Options', value: 'DENY' },
+        ],
+      },
     ];
   },
 };
